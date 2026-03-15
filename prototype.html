@@ -1,0 +1,1205 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ClawHelper - OpenClaw 辅助管理工具</title>
+<style>
+* { margin: 0; padding: 0; box-sizing: border-box; }
+:root, [data-theme="dark"] {
+  --bg: #0f0f0f;
+  --sidebar-bg: #1a1a1a;
+  --card-bg: #1e1e1e;
+  --card-border: #2a2a2a;
+  --text: #e0e0e0;
+  --text-dim: #888;
+  --accent: #e05040;
+  --accent-hover: #c94535;
+  --green: #4caf50;
+  --yellow: #f5a623;
+  --red: #e74c3c;
+  --blue: #3b82f6;
+  --tag-bg: #2a2a2a;
+  --hover-bg: #252525;
+  --code-bg: #252525;
+  --log-bg: #141414;
+  --warn-bg: #2a1a1a;
+  --warn-border: #4a2020;
+  --modal-overlay: rgba(0,0,0,.6);
+  --skill-icon-bg: #2a1a1a;
+  --toggle-track: #333;
+  --progress-bg: #333;
+  --nav-section: #555;
+  --input-placeholder: #555;
+}
+[data-theme="light"] {
+  --bg: #f5f5f5;
+  --sidebar-bg: #ffffff;
+  --card-bg: #ffffff;
+  --card-border: #e0e0e0;
+  --text: #1a1a1a;
+  --text-dim: #666;
+  --accent: #e05040;
+  --accent-hover: #c94535;
+  --green: #4caf50;
+  --yellow: #e69500;
+  --red: #e74c3c;
+  --blue: #3b82f6;
+  --tag-bg: #eaeaea;
+  --hover-bg: #f0f0f0;
+  --code-bg: #eaeaea;
+  --log-bg: #f0f0f0;
+  --warn-bg: #fff3f0;
+  --warn-border: #f5c6c0;
+  --modal-overlay: rgba(0,0,0,.35);
+  --skill-icon-bg: #fff0ed;
+  --toggle-track: #ccc;
+  --progress-bg: #ddd;
+  --nav-section: #aaa;
+  --input-placeholder: #aaa;
+}
+body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", sans-serif; background: var(--bg); color: var(--text); display: flex; height: 100vh; overflow: hidden; }
+
+/* Sidebar */
+.sidebar { width: 220px; background: var(--sidebar-bg); border-right: 1px solid var(--card-border); display: flex; flex-direction: column; flex-shrink: 0; }
+.sidebar-logo { padding: 20px 16px; display: flex; align-items: center; gap: 10px; border-bottom: 1px solid var(--card-border); }
+.sidebar-logo .logo-icon { width: 36px; height: 36px; background: var(--accent); border-radius: 8px; display: flex; align-items: center; justify-content: center; font-size: 20px; }
+.sidebar-logo .logo-text { font-size: 16px; font-weight: 600; }
+.sidebar-logo .logo-text span { color: var(--text-dim); font-size: 12px; font-weight: 400; display: block; }
+.sidebar-nav { flex: 1; padding: 12px 8px; overflow-y: auto; }
+.nav-item { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; cursor: pointer; color: var(--text-dim); font-size: 14px; transition: all .15s; margin-bottom: 2px; }
+.nav-item:hover { background: var(--hover-bg); color: var(--text); }
+.nav-item.active { background: var(--hover-bg); color: var(--text); font-weight: 500; }
+.nav-item .icon { width: 20px; text-align: center; font-size: 16px; }
+.nav-section { padding: 16px 12px 6px; font-size: 11px; color: var(--nav-section); text-transform: uppercase; letter-spacing: 1px; }
+
+/* Main */
+.main { flex: 1; overflow-y: auto; padding: 32px; }
+.page { display: none; }
+.page.active { display: block; }
+.page-title { font-size: 22px; font-weight: 600; margin-bottom: 4px; }
+.page-desc { color: var(--text-dim); font-size: 14px; margin-bottom: 24px; }
+
+/* Dashboard Cards */
+.dash-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; }
+.card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px; }
+.card-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; min-height: 20px; }
+.card-header .btn { margin: -4px 0; }
+.card-title { font-size: 14px; color: var(--text-dim); }
+.status-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.status-dot.green { background: var(--green); box-shadow: 0 0 8px rgba(76,175,80,.5); }
+.status-dot.red { background: var(--red); box-shadow: 0 0 8px rgba(231,76,60,.5); }
+.card-value { font-size: 28px; font-weight: 700; margin-bottom: 4px; }
+.card-sub { font-size: 12px; color: var(--text-dim); margin-top: 16px; }
+.card-actions { display: flex; gap: 8px; margin-top: 16px; flex-wrap: wrap; }
+.btn { padding: 6px 14px; border-radius: 6px; border: 1px solid var(--card-border); background: var(--card-bg); color: var(--text); font-size: 13px; cursor: pointer; transition: all .15s; display: inline-flex; align-items: center; gap: 6px; }
+.btn:hover { background: var(--hover-bg); border-color: var(--card-border); }
+.btn-primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn-primary:hover { background: var(--accent-hover); }
+.btn-green { background: var(--green); border-color: var(--green); color: #fff; }
+.btn-green:hover { background: #43a047; }
+.btn-sm { padding: 4px 10px; font-size: 12px; }
+
+/* Full-width card */
+.card-full { grid-column: 1 / -1; }
+
+/* Exception list */
+.exception-list { list-style: none; }
+.exception-item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--card-border); }
+.exception-item:last-child { border-bottom: none; }
+.exception-icon { width: 8px; height: 8px; border-radius: 50%; margin-top: 6px; flex-shrink: 0; }
+.exception-icon.error { background: var(--red); }
+.exception-icon.warn { background: var(--yellow); }
+.exception-text { font-size: 13px; flex: 1; }
+.exception-time { font-size: 11px; color: var(--text-dim); white-space: nowrap; }
+
+/* Agent Page */
+.agent-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; }
+.agent-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 20px; }
+.agent-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 12px; }
+.agent-name { font-size: 16px; font-weight: 600; }
+.agent-badge { font-size: 11px; padding: 2px 8px; border-radius: 4px; background: var(--accent); color: #fff; }
+.agent-info { font-size: 13px; color: var(--text-dim); margin-bottom: 4px; }
+.agent-actions { display: flex; gap: 8px; margin-top: 14px; }
+
+/* Skill Store */
+.skill-tabs { display: flex; gap: 8px; margin-bottom: 20px; flex-wrap: wrap; }
+.skill-tab { padding: 6px 16px; border-radius: 20px; background: var(--tag-bg); color: var(--text-dim); font-size: 13px; cursor: pointer; border: none; transition: all .15s; }
+.skill-tab:hover { color: var(--text); background: var(--hover-bg); }
+.skill-tab.active { background: var(--accent); color: #fff; }
+.skill-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+.skill-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 12px; padding: 16px; display: flex; gap: 14px; align-items: flex-start; cursor: pointer; transition: border-color .15s; }
+.skill-card:hover { border-color: var(--text-dim); }
+.skill-icon { width: 44px; height: 44px; border-radius: 10px; background: var(--skill-icon-bg); display: flex; align-items: center; justify-content: center; font-size: 22px; flex-shrink: 0; }
+.skill-info { flex: 1; min-width: 0; }
+.skill-name { font-size: 14px; font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; gap: 6px; }
+.skill-desc { font-size: 12px; color: var(--text-dim); line-height: 1.5; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.search-box { display: flex; gap: 8px; margin-bottom: 20px; }
+.search-input { flex: 1; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 8px 14px; color: var(--text); font-size: 14px; outline: none; }
+.search-input:focus { border-color: var(--text-dim); }
+.search-input::placeholder { color: var(--input-placeholder); }
+
+/* Settings */
+.settings-section { margin-bottom: 32px; }
+.settings-title { font-size: 16px; font-weight: 600; margin-bottom: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--card-border); }
+.settings-group { display: flex; flex-direction: column; gap: 12px; }
+.setting-row { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px; background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; }
+.setting-label { font-size: 14px; }
+.setting-label span { display: block; font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+.setting-value { font-size: 13px; color: var(--text-dim); display: flex; align-items: center; gap: 8px; }
+.toggle { width: 40px; height: 22px; border-radius: 11px; background: var(--toggle-track); position: relative; cursor: pointer; transition: background .2s; }
+.toggle.on { background: var(--green); }
+.toggle::after { content: ''; width: 18px; height: 18px; border-radius: 50%; background: #fff; position: absolute; top: 2px; left: 2px; transition: left .2s; }
+.toggle.on::after { left: 20px; }
+
+/* Model cards in settings */
+.model-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; margin-top: 12px; }
+.model-card { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 14px; }
+.model-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.model-name { font-size: 14px; font-weight: 500; }
+.model-provider { font-size: 11px; color: var(--text-dim); padding: 2px 6px; background: var(--tag-bg); border-radius: 4px; }
+.model-key { font-size: 12px; color: var(--text-dim); font-family: monospace; }
+.model-status { display: flex; align-items: center; gap: 6px; margin-top: 8px; font-size: 12px; }
+.model-actions { display: flex; gap: 6px; margin-top: 10px; }
+
+/* Page header with action */
+.page-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 24px; }
+.page-header-left .page-title { margin-bottom: 4px; }
+
+/* Modal */
+.modal-overlay { position: fixed; inset: 0; background: var(--modal-overlay); display: flex; align-items: center; justify-content: center; z-index: 1000; opacity: 0; pointer-events: none; transition: opacity .2s; }
+.modal-overlay.open { opacity: 1; pointer-events: auto; }
+.modal { background: var(--card-bg); border: 1px solid var(--card-border); border-radius: 14px; width: 560px; max-width: 90vw; max-height: 80vh; display: flex; flex-direction: column; box-shadow: 0 20px 60px rgba(0,0,0,.5); }
+.modal-header { padding: 20px 24px 0; }
+.modal-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; }
+.modal-status { font-size: 13px; color: var(--yellow); margin-bottom: 12px; }
+.modal-status.done { color: var(--green); }
+.modal-status.error { color: var(--red); }
+.modal-progress { height: 6px; background: var(--progress-bg); border-radius: 3px; overflow: hidden; margin-bottom: 16px; }
+.modal-progress-bar { height: 100%; background: var(--blue); border-radius: 3px; width: 0%; transition: width .3s; }
+.modal-progress-bar.done { background: var(--green); }
+.modal-log { flex: 1; margin: 0 24px 16px; background: var(--log-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 12px 14px; font-family: "Cascadia Code", "Fira Code", Consolas, monospace; font-size: 12px; line-height: 1.7; color: var(--text-dim); overflow-y: auto; max-height: 300px; min-height: 180px; white-space: pre-wrap; word-break: break-all; }
+.modal-footer { padding: 0 24px 20px; display: flex; justify-content: flex-end; gap: 8px; }
+.modal-body { padding: 0 24px 16px; }
+.form-label { font-size: 14px; color: var(--text-dim); margin-bottom: 10px; }
+.radio-group { display: flex; gap: 16px; margin-bottom: 20px; margin-top: 8px; }
+.radio-item { display: flex; align-items: center; gap: 6px; cursor: pointer; font-size: 14px; }
+.radio-item input[type="radio"] { appearance: none; -webkit-appearance: none; width: 16px; height: 16px; border: 2px solid #555; border-radius: 50%; cursor: pointer; position: relative; flex-shrink: 0; }
+.radio-item input[type="radio"]:checked { border-color: var(--blue); }
+.radio-item input[type="radio"]:checked::after { content: ''; width: 8px; height: 8px; background: var(--blue); border-radius: 50%; position: absolute; top: 2px; left: 2px; }
+.form-select { width: 100%; background: var(--log-bg); border: 1px solid var(--card-border); border-radius: 8px; padding: 10px 14px; color: var(--text); font-size: 14px; outline: none; cursor: pointer; appearance: none; -webkit-appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath fill='%23888' d='M6 8L1 3h10z'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 12px center; }
+.form-select:focus { border-color: var(--text-dim); }
+.form-select option { background: var(--card-bg); color: var(--text); }
+.version-hint { font-size: 12px; color: var(--blue); margin-top: 8px; }
+
+/* Theme toggle */
+.theme-switch { display: flex; align-items: center; gap: 10px; padding: 12px 16px; border-top: 1px solid var(--card-border); cursor: pointer; color: var(--text-dim); font-size: 13px; transition: color .15s; }
+.theme-switch:hover { color: var(--text); }
+.theme-switch .theme-icon { width: 20px; text-align: center; font-size: 16px; }
+
+/* Mirror Picker */
+.mirror-list { list-style: none; padding: 0; margin: 0; }
+.mirror-item { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border: 1px solid var(--card-border); border-radius: 8px; margin-bottom: 8px; cursor: pointer; transition: border-color .15s, background .15s; }
+.mirror-item:hover { border-color: var(--text-dim); background: var(--hover-bg); }
+.mirror-item.selected { border-color: var(--blue); background: rgba(59,130,246,.08); }
+.mirror-item.testing { opacity: .6; }
+.mirror-radio { width: 16px; height: 16px; border: 2px solid #555; border-radius: 50%; flex-shrink: 0; position: relative; }
+.mirror-item.selected .mirror-radio { border-color: var(--blue); }
+.mirror-item.selected .mirror-radio::after { content: ''; width: 8px; height: 8px; background: var(--blue); border-radius: 50%; position: absolute; top: 2px; left: 2px; }
+.mirror-info { flex: 1; }
+.mirror-name { font-size: 14px; font-weight: 500; }
+.mirror-url { font-size: 11px; color: var(--text-dim); font-family: monospace; }
+.mirror-latency { font-size: 12px; font-family: monospace; white-space: nowrap; min-width: 60px; text-align: right; }
+.mirror-latency.fast { color: var(--green); }
+.mirror-latency.medium { color: var(--yellow); }
+.mirror-latency.slow { color: var(--red); }
+.mirror-latency.testing { color: var(--text-dim); }
+.mirror-badge { font-size: 10px; padding: 1px 6px; border-radius: 3px; background: rgba(76,175,80,.15); color: var(--green); margin-left: 6px; }
+
+/* Environment Check */
+.env-check-list { list-style: none; padding: 0; margin: 0 0 16px; }
+.env-check-item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--card-border); font-size: 14px; }
+.env-check-item:last-child { border-bottom: none; }
+.env-check-icon { width: 24px; height: 24px; display: flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.env-check-info { flex: 1; }
+.env-check-name { font-weight: 500; margin-bottom: 2px; }
+.env-check-detail { font-size: 12px; color: var(--text-dim); }
+.env-check-status { font-size: 12px; padding: 2px 8px; border-radius: 4px; white-space: nowrap; }
+.env-check-status.pass { background: rgba(76,175,80,.15); color: var(--green); }
+.env-check-status.fail { background: rgba(231,76,60,.15); color: var(--red); }
+.env-check-status.checking { background: rgba(245,166,35,.15); color: var(--yellow); }
+.env-check-status.installing { background: rgba(59,130,246,.15); color: var(--blue); }
+.env-check-actions { display: flex; gap: 6px; margin-left: 8px; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner { display: inline-block; width: 14px; height: 14px; border: 2px solid var(--card-border); border-top-color: var(--yellow); border-radius: 50%; animation: spin .8s linear infinite; }
+</style>
+</head>
+<body>
+
+<div class="sidebar">
+  <div class="sidebar-logo">
+    <div class="logo-icon">🦞</div>
+    <div class="logo-text">ClawHelper<span>辅助管理工具</span></div>
+  </div>
+  <nav class="sidebar-nav">
+    <div class="nav-item active" data-page="dashboard">
+      <span class="icon">📊</span> 仪表盘
+    </div>
+    <div class="nav-item" data-page="agents">
+      <span class="icon">🤖</span> Agent 管理
+    </div>
+    <div class="nav-item" data-page="skills">
+      <span class="icon">⚡</span> 技能商店
+    </div>
+    <div class="nav-section">系统</div>
+    <div class="nav-item" data-page="settings">
+      <span class="icon">⚙️</span> 设置
+    </div>
+  </nav>
+  <div class="theme-switch" id="theme-toggle" onclick="toggleTheme()">
+    <span class="theme-icon" id="theme-icon">🌙</span>
+    <span id="theme-label">夜间模式</span>
+    <span style="margin-left:auto;font-size:11px;color:var(--nav-section);">v0.1.0</span>
+  </div>
+</div>
+
+<div class="main">
+
+  <!-- 仪表盘 -->
+  <div class="page active" id="page-dashboard">
+    <h1 class="page-title">仪表盘</h1>
+    <p class="page-desc">OpenClaw 运行状态概览</p>
+    <div class="dash-grid">
+      <!-- OpenClaw状态 -->
+      <div class="card" id="lobster-card">
+        <div class="card-header">
+          <span class="card-title">OpenClaw 状态</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span class="status-dot" id="lobster-dot"></span>
+            <a id="panel-btn" href="http://localhost:18789" target="_blank" style="color:var(--blue);font-size:13px;text-decoration:none;cursor:pointer;display:none;" onmouseover="this.style.textDecoration='underline'" onmouseout="this.style.textDecoration='none'">进入面板</a>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;">
+          <span class="card-value" id="lobster-value" style="margin:0;color:var(--text-dim);">未安装</span>
+          <div style="display:flex;gap:6px;" id="state-actions">
+            <button class="btn btn-sm btn-primary" onclick="installOpenClaw()">安装</button>
+          </div>
+        </div>
+        <div class="card-sub" id="lobster-sub"><span style="color:var(--text-dim);">检测到系统尚未安装 OpenClaw</span></div>
+      </div>
+      <!-- Agent 舰队 -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Agent 舰队</span>
+          <button class="btn btn-primary btn-sm" onclick="switchPage('agents')">+ 添加</button>
+        </div>
+        <div class="card-value">3</div>
+        <div class="card-sub">默认: main</div>
+      </div>
+
+    </div>
+    <!-- 未配置大模型提示 -->
+    <div style="background:var(--warn-bg);border:1px solid var(--warn-border);border-radius:10px;padding:14px 18px;margin-bottom:16px;display:flex;align-items:center;justify-content:space-between;">
+      <div style="display:flex;align-items:center;gap:10px;">
+        <span style="color:var(--red);font-size:18px;">⚠</span>
+        <span style="font-size:14px;color:var(--red);">尚未配置大模型，Agent 无法正常工作</span>
+      </div>
+      <button class="btn btn-sm btn-primary" onclick="switchPage('settings')">前往配置</button>
+    </div>
+    <!-- 资讯 -->
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">资讯</span>
+      </div>
+      <ul class="exception-list">
+        <li class="exception-item">
+          <span class="exception-icon" style="background:var(--blue)"></span>
+          <span class="exception-text">OpenClaw v2026.3.7 正式发布，新增多 Agent 协作模式</span>
+          <span class="exception-time">1 小时前</span>
+        </li>
+        <li class="exception-item">
+          <span class="exception-icon" style="background:var(--green)"></span>
+          <span class="exception-text">技能商店上架「深度研究引擎」，支持多源信息整合与可信度验证</span>
+          <span class="exception-time">3 小时前</span>
+        </li>
+        <li class="exception-item">
+          <span class="exception-icon" style="background:var(--blue)"></span>
+          <span class="exception-text">DeepSeek-V3 模型现已支持接入，推理速度提升 40%</span>
+          <span class="exception-time">昨天</span>
+        </li>
+        <li class="exception-item">
+          <span class="exception-icon" style="background:var(--accent)"></span>
+          <span class="exception-text">社区教程：如何用 OpenClaw 搭建自动化客服系统</span>
+          <span class="exception-time">2 天前</span>
+        </li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- Agent 管理 -->
+  <div class="page" id="page-agents">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-title">Agent 管理</h1>
+        <p class="page-desc">管理你的 AI Agent 舰队</p>
+      </div>
+      <button class="btn btn-primary">+ 创建 Agent</button>
+    </div>
+    <div class="agent-grid">
+      <div class="agent-card">
+        <div class="agent-card-header">
+          <span class="agent-name">main</span>
+          <span class="agent-badge">默认</span>
+        </div>
+        <div class="agent-info">模型: claude-sonnet-4-20250514</div>
+        <div class="agent-info">身份: 通用助手</div>
+        <div class="agent-info" style="color:var(--green)">● 在线</div>
+        <div class="agent-actions">
+          <button class="btn btn-sm">✏️ 编辑</button>
+          <button class="btn btn-sm">📦 备份</button>
+        </div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-card-header">
+          <span class="agent-name">customer-service</span>
+        </div>
+        <div class="agent-info">模型: gpt-4o</div>
+        <div class="agent-info">身份: 客服机器人</div>
+        <div class="agent-info" style="color:var(--yellow)">● 响应超时</div>
+        <div class="agent-actions">
+          <button class="btn btn-sm">✏️ 编辑</button>
+          <button class="btn btn-sm">📦 备份</button>
+        </div>
+      </div>
+      <div class="agent-card">
+        <div class="agent-card-header">
+          <span class="agent-name">coder</span>
+        </div>
+        <div class="agent-info">模型: deepseek-coder</div>
+        <div class="agent-info">身份: 编程助手</div>
+        <div class="agent-info" style="color:var(--green)">● 在线</div>
+        <div class="agent-actions">
+          <button class="btn btn-sm">✏️ 编辑</button>
+          <button class="btn btn-sm">📦 备份</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 技能商店 -->
+  <div class="page" id="page-skills">
+    <div class="page-header">
+      <div class="page-header-left">
+        <h1 class="page-title">技能商店</h1>
+        <p class="page-desc">浏览和安装 Agent 技能</p>
+      </div>
+      <button class="btn btn-primary">+ 创建技能</button>
+    </div>
+    <div class="search-box">
+      <input class="search-input" placeholder="🔍 搜索技能库..." />
+    </div>
+    <div class="skill-tabs">
+      <button class="skill-tab active">全部</button>
+      <button class="skill-tab">通用基础</button>
+      <button class="skill-tab">创作</button>
+      <button class="skill-tab">开发技术</button>
+      <button class="skill-tab">学术教育</button>
+      <button class="skill-tab">生活</button>
+      <button class="skill-tab">自媒体营销</button>
+      <button class="skill-tab">我的技能</button>
+    </div>
+    <div class="skill-grid">
+      <div class="skill-card">
+        <div class="skill-icon">📝</div>
+        <div class="skill-info">
+          <div class="skill-name">天气预报</div>
+          <div class="skill-desc">终端里查全球天气预报，支持多城市、多天预测</div>
+        </div>
+      </div>
+      <div class="skill-card">
+        <div class="skill-icon">🔍</div>
+        <div class="skill-info">
+          <div class="skill-name">SEO 批量生成引擎</div>
+          <div class="skill-desc">口语模板对数据批量生成数千个 SEO 页面</div>
+        </div>
+      </div>
+      <div class="skill-card">
+        <div class="skill-icon">🐙</div>
+        <div class="skill-info">
+          <div class="skill-name">GitHub 命令行</div>
+          <div class="skill-desc">在终端一键管理 PR、Issue 与 CI 状态</div>
+        </div>
+      </div>
+      <div class="skill-card">
+        <div class="skill-icon">✨</div>
+        <div class="skill-info">
+          <div class="skill-name">AI 文本润色</div>
+          <div class="skill-desc">去除 AI 写作痕迹，让文本自然流畅、更具人情味</div>
+        </div>
+      </div>
+      <div class="skill-card">
+        <div class="skill-icon">🔬</div>
+        <div class="skill-info">
+          <div class="skill-name">深度研究引擎</div>
+          <div class="skill-desc">企业级研究，支持多源信息整合与可信度验证</div>
+        </div>
+      </div>
+      <div class="skill-card">
+        <div class="skill-icon">📱</div>
+        <div class="skill-info">
+          <div class="skill-name">微信公众号发布</div>
+          <div class="skill-desc">自动发布多格式内容到微信公众号，省时高效</div>
+        </div>
+      </div>
+      <div class="skill-card">
+        <div class="skill-icon">🎵</div>
+        <div class="skill-info">
+          <div class="skill-name">AI 音乐生成</div>
+          <div class="skill-desc">用 AI 快速生成专属音片，无需乐理也能创作</div>
+        </div>
+      </div>
+      <div class="skill-card">
+        <div class="skill-icon">🎬</div>
+        <div class="skill-info">
+          <div class="skill-name">YouTube 字幕提取</div>
+          <div class="skill-desc">一键获取千款 YouTube 视频的精准字幕</div>
+        </div>
+      </div>
+      <div class="skill-card">
+        <div class="skill-icon">🖼</div>
+        <div class="skill-info">
+          <div class="skill-name">AI 图片生成器</div>
+          <div class="skill-desc">生成 6 种预定义文字、风格统一的专业网站图片</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 设置 -->
+  <div class="page" id="page-settings">
+    <h1 class="page-title">设置</h1>
+    <p class="page-desc">管理模型、Gateway 和系统配置</p>
+
+    <!-- 模型管理 -->
+    <div class="settings-section">
+      <div class="settings-title" style="display:flex;justify-content:space-between;align-items:center;">
+        模型管理
+        <button class="btn btn-primary btn-sm">+ 添加模型</button>
+      </div>
+      <div class="model-grid">
+        <div class="model-card">
+          <div class="model-header">
+            <span class="model-name">claude-sonnet-4-20250514</span>
+            <span class="model-provider">Anthropic</span>
+          </div>
+          <div class="model-key">sk-ant-••••••••7x3F</div>
+          <div class="model-status" style="color:var(--green)">● 可用</div>
+          <div class="model-actions">
+            <button class="btn btn-sm">测试</button>
+            <button class="btn btn-sm">编辑</button>
+            <button class="btn btn-sm" style="color:var(--red)">删除</button>
+          </div>
+        </div>
+        <div class="model-card">
+          <div class="model-header">
+            <span class="model-name">gpt-4o</span>
+            <span class="model-provider">OpenAI</span>
+          </div>
+          <div class="model-key">sk-••••••••aB2k</div>
+          <div class="model-status" style="color:var(--red)">● Key 已过期</div>
+          <div class="model-actions">
+            <button class="btn btn-sm">测试</button>
+            <button class="btn btn-sm">编辑</button>
+            <button class="btn btn-sm" style="color:var(--red)">删除</button>
+          </div>
+        </div>
+        <div class="model-card">
+          <div class="model-header">
+            <span class="model-name">deepseek-coder</span>
+            <span class="model-provider">DeepSeek</span>
+          </div>
+          <div class="model-key">sk-ds-••••••••9pQ1</div>
+          <div class="model-status" style="color:var(--green)">● 可用</div>
+          <div class="model-actions">
+            <button class="btn btn-sm">测试</button>
+            <button class="btn btn-sm">编辑</button>
+            <button class="btn btn-sm" style="color:var(--red)">删除</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Gateway 配置 -->
+    <div class="settings-section">
+      <div class="settings-title">Gateway 配置</div>
+      <div class="settings-group">
+        <div class="setting-row">
+          <div class="setting-label">监听端口<span>Gateway 服务监听的端口号</span></div>
+          <div class="setting-value">
+            <code style="background:var(--code-bg);padding:2px 8px;border-radius:4px;">18789</code>
+            <button class="btn btn-sm">修改</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">运行模式<span>本地模式仅允许 localhost 访问</span></div>
+          <div class="setting-value">本地模式</div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">认证 Token<span>API 访问认证令牌</span></div>
+          <div class="setting-value">
+            <code style="background:var(--code-bg);padding:2px 8px;border-radius:4px;">••••••••</code>
+            <button class="btn btn-sm">查看</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 配置文件 -->
+    <div class="settings-section">
+      <div class="settings-title">配置文件</div>
+      <div class="settings-group">
+        <div class="setting-row">
+          <div class="setting-label">openclaw.json<span>可视化编辑 OpenClaw 核心配置文件</span></div>
+          <div class="setting-value">
+            <button class="btn btn-sm">编辑</button>
+          </div>
+        </div>
+        <div class="setting-row">
+          <div class="setting-label">配置备份与还原<span>一键备份当前配置或从备份恢复</span></div>
+          <div class="setting-value">
+            <button class="btn btn-sm">备份</button>
+            <button class="btn btn-sm">还原</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- 内网穿透 -->
+    <div class="settings-section">
+      <div class="settings-title">内网穿透</div>
+      <div class="settings-group">
+        <div class="setting-row">
+          <div class="setting-label">Cloudflare Tunnel<span>通过 cftunnel 将本地服务暴露到公网</span></div>
+          <div class="setting-value">
+            <span style="color:var(--text-dim)">未配置</span>
+            <button class="btn btn-sm btn-primary">配置</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<!-- 环境预检弹窗 -->
+<div class="modal-overlay" id="envcheck-modal">
+  <div class="modal" style="width:500px;">
+    <div class="modal-header">
+      <div class="modal-title">环境预检</div>
+      <div class="modal-status" id="envcheck-status">正在检测运行环境...</div>
+      <div class="modal-progress"><div class="modal-progress-bar" id="envcheck-bar" style="width:0%"></div></div>
+    </div>
+    <div class="modal-body">
+      <ul class="env-check-list" id="envcheck-list">
+        <li class="env-check-item" data-key="node">
+          <span class="env-check-icon">📦</span>
+          <div class="env-check-info">
+            <div class="env-check-name">Node.js (>= 22)</div>
+            <div class="env-check-detail" id="envcheck-node-detail">检测中...</div>
+          </div>
+          <span class="env-check-status checking" id="envcheck-node-status"><span class="spinner"></span></span>
+          <div class="env-check-actions" id="envcheck-node-actions"></div>
+        </li>
+        <li class="env-check-item" data-key="npm">
+          <span class="env-check-icon">📋</span>
+          <div class="env-check-info">
+            <div class="env-check-name">npm</div>
+            <div class="env-check-detail" id="envcheck-npm-detail">等待检测...</div>
+          </div>
+          <span class="env-check-status checking" id="envcheck-npm-status" style="opacity:.4"><span class="spinner"></span></span>
+          <div class="env-check-actions" id="envcheck-npm-actions"></div>
+        </li>
+        <li class="env-check-item" data-key="git">
+          <span class="env-check-icon">🔀</span>
+          <div class="env-check-info">
+            <div class="env-check-name">Git</div>
+            <div class="env-check-detail" id="envcheck-git-detail">等待检测...</div>
+          </div>
+          <span class="env-check-status checking" id="envcheck-git-status" style="opacity:.4"><span class="spinner"></span></span>
+          <div class="env-check-actions" id="envcheck-git-actions"></div>
+        </li>
+        <li class="env-check-item" data-key="network">
+          <span class="env-check-icon">🌐</span>
+          <div class="env-check-info">
+            <div class="env-check-name">网络连通性</div>
+            <div class="env-check-detail" id="envcheck-network-detail">等待检测...</div>
+          </div>
+          <span class="env-check-status checking" id="envcheck-network-status" style="opacity:.4"><span class="spinner"></span></span>
+          <div class="env-check-actions" id="envcheck-network-actions"></div>
+        </li>
+      </ul>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" onclick="closeEnvCheckModal()">取消</button>
+      <button class="btn btn-sm btn-primary" id="envcheck-continue-btn" style="background:var(--blue);border-color:var(--blue);opacity:.5;cursor:not-allowed;" disabled>继续安装</button>
+    </div>
+  </div>
+</div>
+
+<!-- npm 源选择弹窗 -->
+<div class="modal-overlay" id="mirror-modal">
+  <div class="modal" style="width:480px;">
+    <div class="modal-header">
+      <div class="modal-title">选择 npm 镜像源</div>
+      <div class="modal-status" id="mirror-status">正在测速...</div>
+    </div>
+    <div class="modal-body">
+      <ul class="mirror-list" id="mirror-list"></ul>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" onclick="closeMirrorModal()">取消</button>
+      <button class="btn btn-sm btn-primary" id="mirror-confirm-btn" style="background:var(--blue);border-color:var(--blue);opacity:.5;cursor:not-allowed;" disabled onclick="confirmMirrorSwitch()">应用</button>
+    </div>
+  </div>
+</div>
+
+<!-- 版本选择弹窗 -->
+<div class="modal-overlay" id="version-modal">
+  <div class="modal" style="width:420px;">
+    <div class="modal-header">
+      <div class="modal-title">安装 OpenClaw</div>
+    </div>
+    <div class="modal-body">
+      <div class="form-label">版本</div>
+      <div class="radio-group">
+        <label class="radio-item">
+          <input type="radio" name="edition" value="zh" id="edition-zh">
+          <span>汉化版</span>
+        </label>
+        <label class="radio-item">
+          <input type="radio" name="edition" value="official" id="edition-official" checked>
+          <span>原版</span>
+        </label>
+      </div>
+      <div class="form-label">选择版本号</div>
+      <select class="form-select" id="version-select">
+        <option value="2026.3.7-beta.1">2026.3.7-beta.1</option>
+        <option value="2026.3.7" selected>2026.3.7</option>
+        <option value="2026.3.5">2026.3.5</option>
+        <option value="2026.3.2">2026.3.2</option>
+        <option value="2026.2.18">2026.2.18</option>
+      </select>
+      <div class="version-hint" id="version-hint"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" onclick="closeVersionModal()">取消</button>
+      <button class="btn btn-sm btn-primary" style="background:var(--blue);border-color:var(--blue);" onclick="confirmInstall()">安装</button>
+    </div>
+  </div>
+</div>
+
+<!-- 安装弹窗 -->
+<div class="modal-overlay" id="install-modal">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">安装 OpenClaw</div>
+      <div class="modal-status" id="modal-status">正在安装...</div>
+      <div class="modal-progress"><div class="modal-progress-bar" id="modal-progress-bar"></div></div>
+    </div>
+    <div class="modal-log" id="modal-log"></div>
+    <div class="modal-footer">
+      <button class="btn btn-sm" id="modal-close-btn" onclick="closeInstallModal()" disabled style="opacity:.5;cursor:not-allowed;">关闭</button>
+    </div>
+  </div>
+</div>
+
+<script>
+document.querySelectorAll('.nav-item[data-page]').forEach(item => {
+  item.addEventListener('click', () => switchPage(item.dataset.page));
+});
+
+function switchPage(page) {
+  document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+  document.querySelector(`.nav-item[data-page="${page}"]`).classList.add('active');
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.getElementById('page-' + page).classList.add('active');
+}
+
+document.querySelectorAll('.skill-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.skill-tab').forEach(t => t.classList.remove('active'));
+    tab.classList.add('active');
+  });
+});
+
+var lobsterState = 'notinstalled'; // running | stopped | notinstalled | installing
+var installedVersion = '2026.3.7';
+var installedEdition = '官方版';
+
+function setLobsterState(state) {
+  lobsterState = state;
+  const dot = document.getElementById('lobster-dot');
+  const val = document.getElementById('lobster-value');
+  const actions = document.getElementById('state-actions');
+  const panelBtn = document.getElementById('panel-btn');
+  const sub = document.getElementById('lobster-sub');
+  dot.className = 'status-dot';
+  dot.style.background = '';
+  dot.style.boxShadow = '';
+  if (state === 'running') {
+    dot.classList.add('green');
+    val.textContent = '运行中';
+    val.style.color = 'var(--green)';
+    panelBtn.style.display = '';
+    actions.innerHTML = '<button class="btn btn-sm" style="color:var(--red);border-color:#4a2020;" onclick="setLobsterState(\'stopped\')">停止</button><button class="btn btn-sm" onclick="setLobsterState(\'running\')">重启</button>';
+    sub.innerHTML = '版本 ' + installedVersion + ' · ' + installedEdition + ' · <a href="#" style="color:var(--accent);text-decoration:none;" onmouseover="this.style.textDecoration=\'underline\'" onmouseout="this.style.textDecoration=\'none\'">有新版本可升级</a>';
+  } else if (state === 'stopped') {
+    dot.classList.add('red');
+    val.textContent = '已停止';
+    val.style.color = 'var(--red)';
+    panelBtn.style.display = 'none';
+    actions.innerHTML = '<button class="btn btn-green btn-sm" onclick="setLobsterState(\'running\')">启动</button>';
+    sub.innerHTML = '版本 ' + installedVersion + ' · ' + installedEdition + ' · <a href="#" style="color:var(--accent);text-decoration:none;" onmouseover="this.style.textDecoration=\'underline\'" onmouseout="this.style.textDecoration=\'none\'">有新版本可升级</a>';
+  } else if (state === 'installing') {
+    dot.style.background = 'var(--yellow)';
+    dot.style.boxShadow = '0 0 8px rgba(245,166,35,.5)';
+    val.textContent = '安装中...';
+    val.style.color = 'var(--yellow)';
+    panelBtn.style.display = 'none';
+    actions.innerHTML = '<button class="btn btn-sm" disabled style="opacity:.5;cursor:not-allowed;">安装中...</button>';
+    sub.innerHTML = '<span style="color:var(--text-dim);">正在安装 OpenClaw，请稍候...</span>';
+  } else {
+    dot.style.background = '#555';
+    val.textContent = '未安装';
+    val.style.color = 'var(--text-dim)';
+    panelBtn.style.display = 'none';
+    actions.innerHTML = '<button class="btn btn-sm btn-primary" onclick="installOpenClaw()">安装</button>';
+    sub.innerHTML = '<span style="color:var(--text-dim);">检测到系统尚未安装 OpenClaw</span>';
+  }
+}
+
+var installLogs = [
+  'npm http fetch GET 200 https://registry.npmmirror.com/openclaw 128ms (cache miss)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/@isaacs%2ffs-minipass 40ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/minipass 37ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/ansi-regex 48ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/chownr 43ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/yallist 39ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/minizlib 42ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/tar 55ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/semver 31ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/node-fetch 36ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/ws 29ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/express 44ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/chalk 33ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/commander 27ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/dotenv 22ms (cache revalidated)',
+  'npm WARN deprecated inflight@1.0.6: This module is not supported',
+  'npm http fetch GET 200 https://registry.npmmirror.com/uuid 25ms (cache revalidated)',
+  'npm http fetch GET 200 https://registry.npmmirror.com/axios 38ms (cache revalidated)',
+  '',
+  'added 187 packages in 12s',
+  '',
+  '23 packages are looking for funding',
+  '  run `npm fund` for details',
+];
+
+// --- Environment Check Flow ---
+var envCheckResults = { node: null, npm: null, git: null, network: null };
+// Simulated check data: set to true/false to demo pass/fail scenarios
+var envSimData = { node: true, npm: true, git: false, network: false };
+var envSimVersions = { node: 'v22.12.0', npm: '10.9.0', git: 'git version 2.45.1' };
+
+function installOpenClaw() {
+  // Open env check modal, run checks
+  document.getElementById('envcheck-modal').classList.add('open');
+  runEnvChecks();
+}
+
+function closeEnvCheckModal() {
+  document.getElementById('envcheck-modal').classList.remove('open');
+}
+
+function setEnvItemState(key, state, detail, showInstallBtn) {
+  var statusEl = document.getElementById('envcheck-' + key + '-status');
+  var detailEl = document.getElementById('envcheck-' + key + '-detail');
+  var actionsEl = document.getElementById('envcheck-' + key + '-actions');
+  statusEl.style.opacity = '1';
+  detailEl.textContent = detail;
+  actionsEl.innerHTML = '';
+  if (state === 'pass') {
+    statusEl.className = 'env-check-status pass';
+    statusEl.textContent = '通过';
+    envCheckResults[key] = true;
+  } else if (state === 'fail') {
+    statusEl.className = 'env-check-status fail';
+    statusEl.textContent = '未通过';
+    envCheckResults[key] = false;
+    if (showInstallBtn) {
+      actionsEl.innerHTML = '<button class="btn btn-sm btn-primary" style="background:var(--blue);border-color:var(--blue);font-size:11px;padding:2px 8px;" onclick="simulateDepInstall(\'' + key + '\')">安装</button>';
+    }
+    if (key === 'network') {
+      actionsEl.innerHTML = '<button class="btn btn-sm" style="font-size:11px;padding:2px 8px;" onclick="retryNetworkCheck()">重试</button><button class="btn btn-sm btn-primary" style="background:var(--blue);border-color:var(--blue);font-size:11px;padding:2px 8px;" onclick="switchNpmMirror()">切换国内源</button>';
+    }
+  } else if (state === 'checking') {
+    statusEl.className = 'env-check-status checking';
+    statusEl.innerHTML = '<span class="spinner"></span>';
+    envCheckResults[key] = null;
+  } else if (state === 'installing') {
+    statusEl.className = 'env-check-status installing';
+    statusEl.innerHTML = '<span class="spinner"></span> 安装中';
+    envCheckResults[key] = null;
+  }
+  updateEnvContinueBtn();
+}
+
+function updateEnvContinueBtn() {
+  var btn = document.getElementById('envcheck-continue-btn');
+  var allPass = Object.values(envCheckResults).every(function(v) { return v === true; });
+  btn.disabled = !allPass;
+  btn.style.opacity = allPass ? '1' : '.5';
+  btn.style.cursor = allPass ? 'pointer' : 'not-allowed';
+}
+
+function runEnvChecks() {
+  var bar = document.getElementById('envcheck-bar');
+  var statusEl = document.getElementById('envcheck-status');
+  bar.style.width = '0%';
+  bar.classList.remove('done');
+  statusEl.textContent = '正在检测运行环境...';
+  statusEl.className = 'modal-status';
+  envCheckResults = { node: null, npm: null, git: null, network: null };
+
+  // Reset all items
+  ['node','npm','git','network'].forEach(function(k) {
+    setEnvItemState(k, 'checking', '检测中...', false);
+    document.getElementById('envcheck-' + k + '-status').style.opacity = k === 'node' ? '1' : '.4';
+    document.getElementById('envcheck-' + k + '-detail').textContent = k === 'node' ? '检测中...' : '等待检测...';
+  });
+
+  var checks = ['node','npm','git','network'];
+  var idx = 0;
+  function nextCheck() {
+    if (idx >= checks.length) {
+      bar.style.width = '100%';
+      var allPass = Object.values(envCheckResults).every(function(v) { return v === true; });
+      if (allPass) {
+        bar.classList.add('done');
+        statusEl.textContent = '环境检测通过';
+        statusEl.className = 'modal-status done';
+      } else {
+        bar.style.background = 'var(--red)';
+        statusEl.textContent = '部分依赖缺失，请先安装';
+        statusEl.className = 'modal-status error';
+      }
+      return;
+    }
+    var key = checks[idx];
+    document.getElementById('envcheck-' + key + '-status').style.opacity = '1';
+    setEnvItemState(key, 'checking', '检测中...', false);
+    bar.style.width = ((idx + 0.5) / checks.length * 100) + '%';
+
+    setTimeout(function() {
+      var pass = envSimData[key];
+      if (pass) {
+        var ver = envSimVersions[key] || '';
+        if (key === 'node') setEnvItemState(key, 'pass', ver + '，满足要求 (>= 22)', false);
+        else if (key === 'npm') setEnvItemState(key, 'pass', 'npm ' + ver, false);
+        else if (key === 'git') setEnvItemState(key, 'pass', ver, false);
+        else if (key === 'network') setEnvItemState(key, 'pass', 'registry.npmmirror.com 可达，延迟 35ms', false);
+      } else {
+        if (key === 'node') setEnvItemState(key, 'fail', '未检测到 Node.js 或版本低于 22', true);
+        else if (key === 'npm') setEnvItemState(key, 'fail', '未检测到 npm', true);
+        else if (key === 'git') setEnvItemState(key, 'fail', '未检测到 Git', true);
+        else if (key === 'network') setEnvItemState(key, 'fail', '无法访问 npm registry，请检查网络', false);
+      }
+      bar.style.width = ((idx + 1) / checks.length * 100) + '%';
+      idx++;
+      setTimeout(nextCheck, 300);
+    }, 600 + Math.random() * 400);
+  }
+  nextCheck();
+}
+
+function simulateDepInstall(key) {
+  setEnvItemState(key, 'installing', '正在安装...', false);
+  var statusGlobal = document.getElementById('envcheck-status');
+  var names = { node: 'Node.js v22.12.0', npm: 'npm', git: 'Git' };
+  statusGlobal.textContent = '正在安装 ' + (names[key] || key) + '...';
+  statusGlobal.className = 'modal-status';
+
+  setTimeout(function() {
+    envSimData[key] = true;
+    var ver = envSimVersions[key] || '';
+    if (key === 'node') setEnvItemState(key, 'pass', 'v22.12.0，满足要求 (>= 22)', false);
+    else if (key === 'npm') setEnvItemState(key, 'pass', 'npm 10.9.0', false);
+    else if (key === 'git') setEnvItemState(key, 'pass', 'git version 2.45.1', false);
+
+    var allPass = Object.values(envCheckResults).every(function(v) { return v === true; });
+    if (allPass) {
+      statusGlobal.textContent = '环境检测通过';
+      statusGlobal.className = 'modal-status done';
+      var bar = document.getElementById('envcheck-bar');
+      bar.classList.add('done');
+    } else {
+      statusGlobal.textContent = '部分依赖缺失，请先安装';
+      statusGlobal.className = 'modal-status error';
+    }
+  }, 2000);
+}
+
+function retryNetworkCheck() {
+  setEnvItemState('network', 'checking', '重新检测中...', false);
+  var statusGlobal = document.getElementById('envcheck-status');
+  statusGlobal.textContent = '正在重新检测网络...';
+  statusGlobal.className = 'modal-status';
+  setTimeout(function() {
+    if (envSimData.network) {
+      setEnvItemState('network', 'pass', 'registry.npmmirror.com 可达，延迟 35ms', false);
+    } else {
+      setEnvItemState('network', 'fail', '无法访问 npm registry，请检查网络', false);
+    }
+    var allPass = Object.values(envCheckResults).every(function(v) { return v === true; });
+    statusGlobal.textContent = allPass ? '环境检测通过' : '部分依赖缺失，请先安装';
+    statusGlobal.className = 'modal-status ' + (allPass ? 'done' : 'error');
+    if (allPass) document.getElementById('envcheck-bar').classList.add('done');
+  }, 1000);
+}
+
+// --- Mirror Picker ---
+var mirrorSources = [
+  { id: 'npmmirror', name: 'npmmirror (淘宝)', url: 'https://registry.npmmirror.com' },
+  { id: 'tencent',   name: '腾讯云', url: 'https://mirrors.cloud.tencent.com/npm/' },
+  { id: 'huawei',    name: '华为云', url: 'https://repo.huaweicloud.com/repository/npm/' },
+  { id: 'official',  name: 'npm 官方', url: 'https://registry.npmjs.org' },
+];
+var mirrorTestResults = {};
+var selectedMirror = null;
+
+function switchNpmMirror() {
+  document.getElementById('mirror-modal').classList.add('open');
+  runMirrorSpeedTest();
+}
+
+function closeMirrorModal() {
+  document.getElementById('mirror-modal').classList.remove('open');
+}
+
+function runMirrorSpeedTest() {
+  var listEl = document.getElementById('mirror-list');
+  var statusEl = document.getElementById('mirror-status');
+  var confirmBtn = document.getElementById('mirror-confirm-btn');
+  confirmBtn.disabled = true;
+  confirmBtn.style.opacity = '.5';
+  confirmBtn.style.cursor = 'not-allowed';
+  selectedMirror = null;
+  mirrorTestResults = {};
+  statusEl.textContent = '正在测速...';
+  statusEl.className = 'modal-status';
+
+  listEl.innerHTML = mirrorSources.map(function(m) {
+    return '<li class="mirror-item testing" data-id="' + m.id + '">' +
+      '<span class="mirror-radio"></span>' +
+      '<div class="mirror-info"><div class="mirror-name">' + m.name + '</div><div class="mirror-url">' + m.url + '</div></div>' +
+      '<span class="mirror-latency testing" id="mirror-lat-' + m.id + '"><span class="spinner"></span></span>' +
+      '</li>';
+  }).join('');
+
+  // Simulated latencies
+  var simLatencies = { npmmirror: 18, tencent: 32, huawei: 45, official: 280 };
+  var tested = 0;
+  var total = mirrorSources.length;
+
+  mirrorSources.forEach(function(m, i) {
+    var delay = 400 + i * 300 + Math.random() * 300;
+    setTimeout(function() {
+      var latency = simLatencies[m.id] + Math.floor(Math.random() * 15);
+      mirrorTestResults[m.id] = latency;
+      var latEl = document.getElementById('mirror-lat-' + m.id);
+      var itemEl = listEl.querySelector('[data-id="' + m.id + '"]');
+      itemEl.classList.remove('testing');
+      var cls = latency < 50 ? 'fast' : latency < 100 ? 'medium' : 'slow';
+      latEl.className = 'mirror-latency ' + cls;
+      latEl.textContent = latency + 'ms';
+
+      tested++;
+      if (tested === total) {
+        // Auto-select fastest
+        var fastest = mirrorSources.reduce(function(best, cur) {
+          return mirrorTestResults[cur.id] < mirrorTestResults[best.id] ? cur : best;
+        });
+        selectMirror(fastest.id);
+        statusEl.textContent = '测速完成，已推荐最快源';
+        statusEl.className = 'modal-status done';
+
+        // Add "推荐" badge to fastest
+        var fastItem = listEl.querySelector('[data-id="' + fastest.id + '"] .mirror-name');
+        fastItem.innerHTML += '<span class="mirror-badge">推荐</span>';
+      }
+    }, delay);
+  });
+
+  // Bind click selection
+  listEl.onclick = function(e) {
+    var item = e.target.closest('.mirror-item');
+    if (!item || item.classList.contains('testing')) return;
+    selectMirror(item.dataset.id);
+  };
+}
+
+function selectMirror(id) {
+  selectedMirror = id;
+  var listEl = document.getElementById('mirror-list');
+  listEl.querySelectorAll('.mirror-item').forEach(function(el) {
+    el.classList.toggle('selected', el.dataset.id === id);
+  });
+  var confirmBtn = document.getElementById('mirror-confirm-btn');
+  confirmBtn.disabled = false;
+  confirmBtn.style.opacity = '1';
+  confirmBtn.style.cursor = 'pointer';
+}
+
+function confirmMirrorSwitch() {
+  if (!selectedMirror) return;
+  var source = mirrorSources.find(function(m) { return m.id === selectedMirror; });
+  var latency = mirrorTestResults[selectedMirror];
+  closeMirrorModal();
+
+  setEnvItemState('network', 'checking', '切换至 ' + source.name + ' 并验证...', false);
+  var statusGlobal = document.getElementById('envcheck-status');
+  statusGlobal.textContent = '正在切换 npm 源...';
+  statusGlobal.className = 'modal-status';
+
+  setTimeout(function() {
+    envSimData.network = true;
+    setEnvItemState('network', 'pass', source.url + ' 可达，延迟 ' + latency + 'ms（已切换）', false);
+    var allPass = Object.values(envCheckResults).every(function(v) { return v === true; });
+    statusGlobal.textContent = allPass ? '环境检测通过' : '部分依赖缺失，请先安装';
+    statusGlobal.className = 'modal-status ' + (allPass ? 'done' : 'error');
+    if (allPass) document.getElementById('envcheck-bar').classList.add('done');
+  }, 1000);
+}
+
+document.getElementById('mirror-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeMirrorModal();
+});
+
+document.getElementById('envcheck-continue-btn').addEventListener('click', function() {
+  if (this.disabled) return;
+  closeEnvCheckModal();
+  // All checks passed, show version selection
+  document.getElementById('version-modal').classList.add('open');
+  updateVersionHint();
+});
+
+document.getElementById('envcheck-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeEnvCheckModal();
+});
+
+function closeVersionModal() {
+  document.getElementById('version-modal').classList.remove('open');
+}
+
+function updateVersionHint() {
+  var ver = document.getElementById('version-select').value;
+  var hint = document.getElementById('version-hint');
+  if (lobsterState === 'notinstalled') {
+    hint.textContent = '将安装 ' + ver;
+  } else {
+    hint.textContent = '';
+  }
+}
+
+function confirmInstall() {
+  closeVersionModal();
+  var edition = document.querySelector('input[name="edition"]:checked').value;
+  var version = document.getElementById('version-select').value;
+  setLobsterState('installing');
+  var overlay = document.getElementById('install-modal');
+  var logEl = document.getElementById('modal-log');
+  var barEl = document.getElementById('modal-progress-bar');
+  var statusEl = document.getElementById('modal-status');
+  var closeBtn = document.getElementById('modal-close-btn');
+  logEl.textContent = '';
+  barEl.style.width = '0%';
+  barEl.classList.remove('done');
+  statusEl.textContent = '正在安装...';
+  statusEl.className = 'modal-status';
+  closeBtn.disabled = true;
+  closeBtn.style.opacity = '.5';
+  closeBtn.style.cursor = 'not-allowed';
+  var pkgName = edition === 'zh' ? '@qingchencloud/openclaw-zh' : 'openclaw';
+  document.querySelector('#install-modal .modal-title').textContent = '安装 ' + pkgName + '@' + version;
+  overlay.classList.add('open');
+
+  var logs = installLogs.map(function(line) {
+    return line.replace(/\/openclaw /g, '/' + pkgName.replace('/', '%2f') + ' ');
+  });
+  var idx = 0;
+  var total = logs.length;
+  var timer = setInterval(function() {
+    if (idx < total) {
+      logEl.textContent += logs[idx] + '\n';
+      logEl.scrollTop = logEl.scrollHeight;
+      idx++;
+      barEl.style.width = Math.min(Math.round((idx / total) * 100), 100) + '%';
+    } else {
+      clearInterval(timer);
+      barEl.style.width = '100%';
+      barEl.classList.add('done');
+      statusEl.textContent = '安装完成';
+      statusEl.className = 'modal-status done';
+      closeBtn.disabled = false;
+      closeBtn.style.opacity = '1';
+      closeBtn.style.cursor = 'pointer';
+      installedVersion = version;
+      installedEdition = edition === 'zh' ? '汉化版' : '官方版';
+      setLobsterState('stopped');
+    }
+  }, 300);
+}
+
+function closeInstallModal() {
+  document.getElementById('install-modal').classList.remove('open');
+}
+
+function toggleState(btn) {
+  if (lobsterState === 'running') setLobsterState('stopped');
+  else if (lobsterState === 'stopped') setLobsterState('running');
+}
+
+document.getElementById('version-select').addEventListener('change', updateVersionHint);
+
+document.getElementById('version-modal').addEventListener('click', function(e) {
+  if (e.target === this) closeVersionModal();
+});
+
+document.getElementById('install-modal').addEventListener('click', function(e) {
+  if (e.target === this && !document.getElementById('modal-close-btn').disabled) {
+    closeInstallModal();
+  }
+});
+
+document.querySelectorAll('.toggle').forEach(t => {
+  t.addEventListener('click', () => t.classList.toggle('on'));
+});
+
+function toggleTheme() {
+  var html = document.documentElement;
+  var current = html.getAttribute('data-theme') || 'dark';
+  var next = current === 'dark' ? 'light' : 'dark';
+  html.setAttribute('data-theme', next);
+  document.getElementById('theme-icon').textContent = next === 'dark' ? '🌙' : '☀️';
+  document.getElementById('theme-label').textContent = next === 'dark' ? '夜间模式' : '日间模式';
+  localStorage.setItem('theme', next);
+}
+
+(function() {
+  var saved = localStorage.getItem('theme') || 'dark';
+  document.documentElement.setAttribute('data-theme', saved);
+  document.getElementById('theme-icon').textContent = saved === 'dark' ? '🌙' : '☀️';
+  document.getElementById('theme-label').textContent = saved === 'dark' ? '夜间模式' : '日间模式';
+})();
+</script>
+</body>
+</html>

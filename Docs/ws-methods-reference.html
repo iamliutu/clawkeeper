@@ -1,0 +1,289 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" /><title>Gateway WebSocket API 文档</title><style>body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Arial,"PingFang SC","Microsoft YaHei",sans-serif;line-height:1.6;margin:0;background:#f8fafc;color:#0f172a}.wrap{max-width:1320px;margin:0 auto;padding:24px}h1,h2,h3{margin:20px 0 10px}h1{font-size:30px}h2{font-size:22px;border-bottom:1px solid #e2e8f0;padding-bottom:6px}h3{font-size:18px}p,li{font-size:14px}code{background:#eef2ff;padding:2px 6px;border-radius:6px;font-size:12px}pre{background:#0b1020;color:#dbeafe;padding:12px;border-radius:8px;overflow:auto;font-size:12px}table{border-collapse:collapse;width:100%;margin:12px 0 20px;background:#fff}th,td{border:1px solid #e2e8f0;padding:8px 10px;vertical-align:top;font-size:13px;word-break:break-word}th{background:#f1f5f9;text-align:left;position:sticky;top:0}.note{background:#fffbeb;border:1px solid #fde68a;padding:10px 12px;border-radius:8px}</style></head><body><div class="wrap">
+<h1>Gateway WebSocket 接口参考（按源码）</h1>
+<h2>接口来源文件</h2>
+<p>以下接口清单与说明来自这些源码文件：</p>
+<ul>
+<li>方法总清单（基础内置）：<code>openclaw-main/src/gateway/server-methods-list.ts</code>（<code>BASE_METHODS</code>）</li>
+<li>方法处理器聚合入口：<code>openclaw-main/src/gateway/server-methods.ts</code>（<code>coreGatewayHandlers</code>）</li>
+<li>握手特例 <code>connect</code>：<code>openclaw-main/src/gateway/server-methods/connect.ts</code></li>
+<li>动态插件接口来源：<code>openclaw-main/src/channels/plugins/index.ts</code>（<code>plugin.gatewayMethods</code>）</li>
+</ul>
+<p class="note">说明：本文覆盖的是 Gateway 内置基础方法；插件可额外扩展方法。</p>
+<h2>调用方法</h2>
+<h3>1) 直接走 WebSocket（推荐用于客户端集成）</h3>
+<ul>
+<li>握手后发送请求帧：<code>{ &quot;type&quot;: &quot;req&quot;, &quot;id&quot;: &quot;...&quot;, &quot;method&quot;: &quot;xxx&quot;, &quot;params&quot;: { ... } }</code></li>
+<li>示例（查询 agent 列表）：</li>
+</ul>
+<pre><code>{
+  &quot;type&quot;: &quot;req&quot;,
+  &quot;id&quot;: &quot;req-1&quot;,
+  &quot;method&quot;: &quot;agents.list&quot;,
+  &quot;params&quot;: {}
+}</code></pre>
+<h3>2) 通过 CLI 转发调用</h3>
+<ul>
+<li>命令格式：<code>openclaw gateway call &lt;method&gt; --params &#x27;&lt;json&gt;&#x27;</code></li>
+<li>示例：</li>
+</ul>
+<pre><code>openclaw gateway call agents.list --params &#x27;{}&#x27;
+openclaw gateway call sessions.list --params &#x27;{&quot;limit&quot;:50}&#x27;</code></pre>
+<h2>统一返回帧格式（所有接口）</h2>
+<pre><code>{
+  &quot;type&quot;: &quot;res&quot;,
+  &quot;id&quot;: &quot;与请求相同的 id&quot;,
+  &quot;ok&quot;: true,
+  &quot;payload&quot;: {},
+  &quot;error&quot;: null
+}</code></pre>
+<p>字段说明：</p>
+<ul>
+<li><code>type</code>: 固定为 <code>res</code></li>
+<li><code>id</code>: 与请求帧 <code>id</code> 对应</li>
+<li><code>ok</code>: <code>true</code> 成功，<code>false</code> 失败</li>
+<li><code>payload</code>: 成功时的业务返回体（本文各接口“出参”描述的对象）</li>
+<li><code>error</code>: 失败时错误对象，格式为 <code>{ code, message, details? }</code></li>
+</ul>
+<h2>连接与系统</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>connect</code></td><td>WebSocket 首次握手认证与能力声明（仅首个请求有效）</td></tr>
+<tr><td><code>status</code></td><td>返回网关整体状态摘要</td></tr>
+<tr><td><code>health</code></td><td>健康检查</td></tr>
+<tr><td><code>doctor.memory.status</code></td><td>诊断记忆/索引状态</td></tr>
+<tr><td><code>logs.tail</code></td><td>拉取/尾随日志</td></tr>
+<tr><td><code>last-heartbeat</code></td><td>获取最近心跳信息</td></tr>
+<tr><td><code>set-heartbeats</code></td><td>设置心跳策略</td></tr>
+<tr><td><code>wake</code></td><td>触发一次唤醒/调度</td></tr>
+<tr><td><code>system-presence</code></td><td>查询在线设备/角色 presence</td></tr>
+<tr><td><code>system-event</code></td><td>注入系统事件到处理流</td></tr>
+<tr><td><code>update.run</code></td><td>触发更新流程</td></tr>
+</tbody></table>
+<h2>配置与向导</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>config.get</code></td><td>读取当前配置</td></tr>
+<tr><td><code>config.set</code></td><td>写入配置</td></tr>
+<tr><td><code>config.apply</code></td><td>应用配置并触发生效流程</td></tr>
+<tr><td><code>config.patch</code></td><td>局部补丁更新配置</td></tr>
+<tr><td><code>config.schema</code></td><td>获取配置 schema</td></tr>
+<tr><td><code>config.schema.lookup</code></td><td>按路径查询 schema 片段</td></tr>
+<tr><td><code>wizard.start</code></td><td>启动引导流程</td></tr>
+<tr><td><code>wizard.next</code></td><td>推进引导下一步</td></tr>
+<tr><td><code>wizard.cancel</code></td><td>取消引导</td></tr>
+<tr><td><code>wizard.status</code></td><td>查询引导状态</td></tr>
+<tr><td><code>talk.config</code></td><td>读取/设置对话配置</td></tr>
+<tr><td><code>talk.mode</code></td><td>切换对话模式</td></tr>
+</tbody></table>
+<h2>模型 / 工具 / 技能 / 语音</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>models.list</code></td><td>列出可用模型</td></tr>
+<tr><td><code>tools.catalog</code></td><td>获取工具目录</td></tr>
+<tr><td><code>skills.status</code></td><td>技能状态与可用性</td></tr>
+<tr><td><code>skills.bins</code></td><td>返回技能可执行文件信息</td></tr>
+<tr><td><code>skills.install</code></td><td>安装技能</td></tr>
+<tr><td><code>skills.update</code></td><td>更新技能配置（启停/API Key 等）</td></tr>
+<tr><td><code>tts.status</code></td><td>TTS 状态</td></tr>
+<tr><td><code>tts.providers</code></td><td>可用 TTS Provider 列表</td></tr>
+<tr><td><code>tts.enable</code></td><td>启用 TTS</td></tr>
+<tr><td><code>tts.disable</code></td><td>禁用 TTS</td></tr>
+<tr><td><code>tts.convert</code></td><td>文本转语音</td></tr>
+<tr><td><code>tts.setProvider</code></td><td>设置默认 TTS Provider</td></tr>
+<tr><td><code>voicewake.get</code></td><td>获取语音唤醒配置</td></tr>
+<tr><td><code>voicewake.set</code></td><td>更新语音唤醒配置</td></tr>
+</tbody></table>
+<h2>Agent 与聊天</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>send</code></td><td>统一消息发送入口</td></tr>
+<tr><td><code>agent</code></td><td>触发一次 agent 执行</td></tr>
+<tr><td><code>agent.identity.get</code></td><td>获取 agent 身份信息</td></tr>
+<tr><td><code>agent.wait</code></td><td>等待 agent 任务完成/状态变化</td></tr>
+<tr><td><code>chat.send</code></td><td>WebChat 原生发送消息</td></tr>
+<tr><td><code>chat.history</code></td><td>获取聊天历史</td></tr>
+<tr><td><code>chat.abort</code></td><td>中止当前聊天运行</td></tr>
+</tbody></table>
+<h2>会话（Sessions）</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>sessions.list</code></td><td>会话列表</td></tr>
+<tr><td><code>sessions.preview</code></td><td>会话预览</td></tr>
+<tr><td><code>sessions.patch</code></td><td>更新会话元信息</td></tr>
+<tr><td><code>sessions.reset</code></td><td>重置会话状态</td></tr>
+<tr><td><code>sessions.delete</code></td><td>删除会话</td></tr>
+<tr><td><code>sessions.compact</code></td><td>压缩/整理会话存储</td></tr>
+</tbody></table>
+<h2>Agents 管理</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>agents.list</code></td><td>列出 agent</td></tr>
+<tr><td><code>agents.create</code></td><td>创建 agent</td></tr>
+<tr><td><code>agents.update</code></td><td>更新 agent</td></tr>
+<tr><td><code>agents.delete</code></td><td>删除 agent</td></tr>
+<tr><td><code>agents.files.list</code></td><td>列出 agent 文件</td></tr>
+<tr><td><code>agents.files.get</code></td><td>读取 agent 文件</td></tr>
+<tr><td><code>agents.files.set</code></td><td>写入 agent 文件</td></tr>
+</tbody></table>
+<h2>渠道（Channels）</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>channels.status</code></td><td>渠道健康/连接状态</td></tr>
+<tr><td><code>channels.logout</code></td><td>渠道登出</td></tr>
+</tbody></table>
+<h2>Cron 定时任务</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>cron.status</code></td><td>Cron 总体状态</td></tr>
+<tr><td><code>cron.list</code></td><td>任务列表</td></tr>
+<tr><td><code>cron.add</code></td><td>新增任务</td></tr>
+<tr><td><code>cron.update</code></td><td>更新任务</td></tr>
+<tr><td><code>cron.remove</code></td><td>删除任务</td></tr>
+<tr><td><code>cron.run</code></td><td>立即执行任务</td></tr>
+<tr><td><code>cron.runs</code></td><td>查询运行历史</td></tr>
+</tbody></table>
+<h2>审批（Exec Approvals）</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>exec.approvals.get</code></td><td>获取全局审批策略</td></tr>
+<tr><td><code>exec.approvals.set</code></td><td>设置全局审批策略</td></tr>
+<tr><td><code>exec.approvals.node.get</code></td><td>获取节点级审批策略</td></tr>
+<tr><td><code>exec.approvals.node.set</code></td><td>设置节点级审批策略</td></tr>
+<tr><td><code>exec.approval.request</code></td><td>发起审批请求</td></tr>
+<tr><td><code>exec.approval.waitDecision</code></td><td>等待审批结果</td></tr>
+<tr><td><code>exec.approval.resolve</code></td><td>审批通过/拒绝</td></tr>
+</tbody></table>
+<h2>Secrets 与用量</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>secrets.reload</code></td><td>重新加载密钥源</td></tr>
+<tr><td><code>secrets.resolve</code></td><td>解析密钥引用并返回映射</td></tr>
+<tr><td><code>usage.status</code></td><td>用量系统状态</td></tr>
+<tr><td><code>usage.cost</code></td><td>成本/用量统计</td></tr>
+</tbody></table>
+<h2>节点与设备</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>node.pair.request</code></td><td>节点发起配对请求</td></tr>
+<tr><td><code>node.pair.list</code></td><td>列出节点配对请求</td></tr>
+<tr><td><code>node.pair.approve</code></td><td>批准节点配对</td></tr>
+<tr><td><code>node.pair.reject</code></td><td>拒绝节点配对</td></tr>
+<tr><td><code>node.pair.verify</code></td><td>校验节点配对状态</td></tr>
+<tr><td><code>device.pair.list</code></td><td>设备配对列表</td></tr>
+<tr><td><code>device.pair.approve</code></td><td>批准设备配对</td></tr>
+<tr><td><code>device.pair.reject</code></td><td>拒绝设备配对</td></tr>
+<tr><td><code>device.pair.remove</code></td><td>移除设备配对</td></tr>
+<tr><td><code>device.token.rotate</code></td><td>轮换设备令牌</td></tr>
+<tr><td><code>device.token.revoke</code></td><td>撤销设备令牌</td></tr>
+<tr><td><code>node.rename</code></td><td>节点重命名</td></tr>
+<tr><td><code>node.list</code></td><td>节点列表</td></tr>
+<tr><td><code>node.describe</code></td><td>节点详情</td></tr>
+<tr><td><code>node.pending.enqueue</code></td><td>入队节点待执行任务</td></tr>
+<tr><td><code>node.pending.pull</code></td><td>节点拉取待执行任务</td></tr>
+<tr><td><code>node.pending.ack</code></td><td>节点确认任务</td></tr>
+<tr><td><code>node.pending.drain</code></td><td>清空/提取待执行队列</td></tr>
+<tr><td><code>node.invoke</code></td><td>调用节点命令</td></tr>
+<tr><td><code>node.invoke.result</code></td><td>节点回传执行结果</td></tr>
+<tr><td><code>node.event</code></td><td>节点上报事件</td></tr>
+<tr><td><code>node.canvas.capability.refresh</code></td><td>刷新节点 canvas 能力快照</td></tr>
+</tbody></table>
+<h2>浏览器</h2>
+<table><thead><tr><th>接口</th><th>作用</th></tr></thead><tbody>
+<tr><td><code>browser.request</code></td><td>浏览器自动化统一请求入口</td></tr>
+</tbody></table>
+<h2>入参/出参（Schema 索引）</h2>
+<p class="note">说明：以下“入参”优先对应 <code>openclaw-main/src/gateway/protocol/schema/*.ts</code> 中的 <code>*ParamsSchema</code>；</p>
+<p>“出参”优先对应 <code>*ResultSchema</code>，若未公开统一 schema，则标注为“实现返回”。</p>
+<table><thead><tr><th>接口</th><th>入参（Params）</th><th>出参（Result）</th></tr></thead><tbody>
+<tr><td><code>connect</code></td><td><code>ConnectParamsSchema</code></td><td><code>HelloOkSchema</code></td></tr>
+<tr><td><code>status</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>StatusSummary</code>：<code>linkChannel?</code>、<code>heartbeat{defaultAgentId,agents[]}</code>、<code>channelSummary[]</code>、<code>queuedSystemEvents[]</code>、<code>sessions{paths,count,defaults,recent,byAgent}</code></td></tr>
+<tr><td><code>health</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>HealthSummary</code>：<code>ok, ts, durationMs, channels, channelOrder, channelLabels, heartbeatSeconds, defaultAgentId, agents[], sessions{path,count,recent[]}</code></td></tr>
+<tr><td><code>doctor.memory.status</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ agentId, provider?, embedding{ ok, error? } }</code></td></tr>
+<tr><td><code>logs.tail</code></td><td><code>LogsTailParamsSchema</code></td><td><code>LogsTailResultSchema</code></td></tr>
+<tr><td><code>last-heartbeat</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>HeartbeatEventPayload | null</code>：<code>ts, status, to?, accountId?, preview?, durationMs?, hasMedia?, reason?, channel?, silent?, indicatorType?</code></td></tr>
+<tr><td><code>set-heartbeats</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ ok: true, enabled: boolean }</code></td></tr>
+<tr><td><code>wake</code></td><td><code>WakeParamsSchema</code></td><td><code>{ ok: boolean }</code></td></tr>
+<tr><td><code>system-presence</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>PresenceEntry[]</code></td></tr>
+<tr><td><code>system-event</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ ok: true }</code></td></tr>
+<tr><td><code>update.run</code></td><td><code>UpdateRunParamsSchema</code></td><td><code>{ ok, result{status,mode,reason?,steps[],durationMs,root?,before?,after?}, restart, sentinel{path,payload} }</code></td></tr>
+<tr><td><code>config.get</code></td><td><code>ConfigGetParamsSchema</code></td><td><code>ConfigFileSnapshot(已脱敏)</code>：<code>path, exists, raw, parsed, resolved, valid, config, hash?, issues[], warnings[], legacyIssues[]</code></td></tr>
+<tr><td><code>config.set</code></td><td><code>ConfigSetParamsSchema</code></td><td><code>{ ok: true, path, config(已脱敏) }</code></td></tr>
+<tr><td><code>config.apply</code></td><td><code>ConfigApplyParamsSchema</code></td><td><code>{ ok: true, path, config(已脱敏), restart, sentinel{path,payload} }</code></td></tr>
+<tr><td><code>config.patch</code></td><td><code>ConfigPatchParamsSchema</code></td><td><code>{ ok: true, path, config(已脱敏), restart, sentinel{path,payload} }</code></td></tr>
+<tr><td><code>config.schema</code></td><td><code>ConfigSchemaParamsSchema</code></td><td><code>ConfigSchemaResponseSchema</code></td></tr>
+<tr><td><code>config.schema.lookup</code></td><td><code>ConfigSchemaLookupParamsSchema</code></td><td><code>ConfigSchemaLookupResultSchema</code></td></tr>
+<tr><td><code>wizard.start</code></td><td><code>WizardStartParamsSchema</code></td><td><code>WizardStartResultSchema</code></td></tr>
+<tr><td><code>wizard.next</code></td><td><code>WizardNextParamsSchema</code></td><td><code>WizardNextResultSchema</code></td></tr>
+<tr><td><code>wizard.cancel</code></td><td><code>WizardCancelParamsSchema</code></td><td><code>WizardStatusResult</code>：<code>status, error?</code></td></tr>
+<tr><td><code>wizard.status</code></td><td><code>WizardStatusParamsSchema</code></td><td><code>WizardStatusResultSchema</code></td></tr>
+<tr><td><code>talk.config</code></td><td><code>TalkConfigParamsSchema</code></td><td><code>TalkConfigResultSchema</code></td></tr>
+<tr><td><code>talk.mode</code></td><td><code>TalkModeParamsSchema</code></td><td><code>{ enabled, phase: string|null, ts }</code></td></tr>
+<tr><td><code>models.list</code></td><td><code>ModelsListParamsSchema</code></td><td><code>ModelsListResultSchema</code></td></tr>
+<tr><td><code>tools.catalog</code></td><td><code>ToolsCatalogParamsSchema</code></td><td><code>ToolsCatalogResultSchema</code></td></tr>
+<tr><td><code>skills.status</code></td><td><code>SkillsStatusParamsSchema</code></td><td><code>SkillStatusReport</code>：<code>workspaceDir, managedSkillsDir, skills[]</code>（每项含 <code>name, description, source, bundled, filePath, baseDir, skillKey, primaryEnv?, emoji?, homepage?, always, disabled, blockedByAllowlist, eligible, requirements, missing, configChecks, install</code>）</td></tr>
+<tr><td><code>skills.bins</code></td><td><code>SkillsBinsParamsSchema</code></td><td><code>SkillsBinsResultSchema</code></td></tr>
+<tr><td><code>skills.install</code></td><td><code>SkillsInstallParamsSchema</code></td><td><code>SkillInstallResult</code>：<code>ok, message, stdout, stderr, code, warnings?</code></td></tr>
+<tr><td><code>skills.update</code></td><td><code>SkillsUpdateParamsSchema</code></td><td><code>{ ok: true, skillKey, config{enabled?,apiKey?,env?} }</code></td></tr>
+<tr><td><code>tts.status</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ enabled, auto, provider, fallbackProvider, fallbackProviders, prefsPath, hasOpenAIKey, hasElevenLabsKey, edgeEnabled }</code></td></tr>
+<tr><td><code>tts.providers</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ providers:[{id,name,configured,models,voices?}], active }</code></td></tr>
+<tr><td><code>tts.enable</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ enabled: true }</code></td></tr>
+<tr><td><code>tts.disable</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ enabled: false }</code></td></tr>
+<tr><td><code>tts.convert</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ audioPath, provider, outputFormat, voiceCompatible }</code></td></tr>
+<tr><td><code>tts.setProvider</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ provider }</code></td></tr>
+<tr><td><code>voicewake.get</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ triggers: string[] }</code></td></tr>
+<tr><td><code>voicewake.set</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ triggers: string[] }</code></td></tr>
+<tr><td><code>send</code></td><td><code>SendParamsSchema</code></td><td><code>{ runId, messageId, channel, chatId?, channelId?, toJid?, conversationId?, pollId? }</code></td></tr>
+<tr><td><code>agent</code></td><td><code>AgentParamsSchema</code></td><td><code>{ runId, status: &quot;accepted&quot;, acceptedAt }</code></td></tr>
+<tr><td><code>agent.identity.get</code></td><td><code>AgentIdentityParamsSchema</code></td><td><code>AgentIdentityResultSchema</code></td></tr>
+<tr><td><code>agent.wait</code></td><td><code>AgentWaitParamsSchema</code></td><td><code>{ runId, status, startedAt?, endedAt?, error? }</code>（超时时通常为 <code>status:&quot;timeout&quot;</code>）</td></tr>
+<tr><td><code>chat.history</code></td><td><code>ChatHistoryParamsSchema</code></td><td><code>{ sessionKey, sessionId, messages[], thinkingLevel?, verboseLevel? }</code></td></tr>
+<tr><td><code>chat.abort</code></td><td><code>ChatAbortParamsSchema</code></td><td><code>{ ok: true, aborted: boolean, runIds: string[] }</code></td></tr>
+<tr><td><code>chat.send</code></td><td><code>ChatSendParamsSchema</code></td><td>通常先回 <code>{&quot;runId&quot;,&quot;status&quot;:&quot;started&quot;}</code>；重复/进行中可能回 <code>{&quot;runId&quot;,&quot;status&quot;:&quot;in_flight&quot;}</code>；停止场景可能回 <code>{&quot;ok&quot;:true,&quot;aborted&quot;:...,&quot;runIds&quot;:...}</code></td></tr>
+<tr><td><code>sessions.list</code></td><td><code>SessionsListParamsSchema</code></td><td><code>SessionsListResult</code>：<code>ts, path, count, defaults, sessions[]</code>（会话项含 <code>key, kind, label/displayName/derivedTitle, channel, updatedAt, token统计, model信息</code> 等）</td></tr>
+<tr><td><code>sessions.preview</code></td><td><code>SessionsPreviewParamsSchema</code></td><td><code>{ ts, previews:[{ key, status, items:[{ role, text }] }] }</code></td></tr>
+<tr><td><code>sessions.patch</code></td><td><code>SessionsPatchParamsSchema</code></td><td><code>SessionsPatchResult</code>：<code>ok, path, key, entry, resolved{modelProvider?,model?}</code></td></tr>
+<tr><td><code>sessions.reset</code></td><td><code>SessionsResetParamsSchema</code></td><td><code>{ ok: true, key, entry }</code>（<code>entry</code> 为重置后的会话条目）</td></tr>
+<tr><td><code>sessions.delete</code></td><td><code>SessionsDeleteParamsSchema</code></td><td><code>{ ok: true, key, deleted, archived }</code></td></tr>
+<tr><td><code>sessions.compact</code></td><td><code>SessionsCompactParamsSchema</code></td><td><code>{ ok: true, key, compacted, reason?, kept?, archived? }</code></td></tr>
+<tr><td><code>agents.list</code></td><td><code>AgentsListParamsSchema</code></td><td><code>AgentsListResultSchema</code></td></tr>
+<tr><td><code>agents.create</code></td><td><code>AgentsCreateParamsSchema</code></td><td><code>AgentsCreateResultSchema</code></td></tr>
+<tr><td><code>agents.update</code></td><td><code>AgentsUpdateParamsSchema</code></td><td><code>AgentsUpdateResultSchema</code></td></tr>
+<tr><td><code>agents.delete</code></td><td><code>AgentsDeleteParamsSchema</code></td><td><code>AgentsDeleteResultSchema</code></td></tr>
+<tr><td><code>agents.files.list</code></td><td><code>AgentsFilesListParamsSchema</code></td><td><code>AgentsFilesListResultSchema</code></td></tr>
+<tr><td><code>agents.files.get</code></td><td><code>AgentsFilesGetParamsSchema</code></td><td><code>AgentsFilesGetResultSchema</code></td></tr>
+<tr><td><code>agents.files.set</code></td><td><code>AgentsFilesSetParamsSchema</code></td><td><code>AgentsFilesSetResultSchema</code></td></tr>
+<tr><td><code>channels.status</code></td><td><code>ChannelsStatusParamsSchema</code></td><td><code>ChannelsStatusResultSchema</code></td></tr>
+<tr><td><code>channels.logout</code></td><td><code>ChannelsLogoutParamsSchema</code></td><td><code>ChannelLogoutResult</code>：<code>cleared, loggedOut?, ...plugin扩展字段</code></td></tr>
+<tr><td><code>cron.status</code></td><td><code>CronStatusParamsSchema</code></td><td><code>CronStatusSummary</code>：<code>enabled, storePath, jobs, nextWakeAtMs</code></td></tr>
+<tr><td><code>cron.list</code></td><td><code>CronListParamsSchema</code></td><td><code>CronListPageResult</code>：<code>jobs, total, offset, limit, hasMore, nextOffset</code>（<code>jobs</code> 为 <code>CronJob[]</code>）</td></tr>
+<tr><td><code>cron.add</code></td><td><code>CronAddParamsSchema</code></td><td><code>CronJob</code>（完整任务对象，含 <code>id,name,enabled,schedule,payload,state,updatedAtMs</code> 等）</td></tr>
+<tr><td><code>cron.update</code></td><td><code>CronUpdateParamsSchema</code></td><td><code>CronJob</code>（更新后的任务对象）</td></tr>
+<tr><td><code>cron.remove</code></td><td><code>CronRemoveParamsSchema</code></td><td><code>CronRemoveResult</code>：<code>{ ok, removed }</code></td></tr>
+<tr><td><code>cron.run</code></td><td><code>CronRunParamsSchema</code></td><td><code>CronRunResult</code>：<code>{ok, ran:true}</code> 或 <code>{ok, enqueued:true, runId}</code> 或 <code>{ok, ran:false, reason}</code></td></tr>
+<tr><td><code>cron.runs</code></td><td><code>CronRunsParamsSchema</code></td><td><code>CronRunLogPageResult</code>：<code>entries, total, offset, limit, hasMore, nextOffset</code>（<code>entries</code> 为 <code>CronRunLogEntry[]</code>）</td></tr>
+<tr><td><code>exec.approvals.get</code></td><td><code>ExecApprovalsGetParamsSchema</code></td><td><code>{ path, exists, hash, file{version,socket{path?},defaults?,agents?} }</code>（socket.token 已脱敏）</td></tr>
+<tr><td><code>exec.approvals.set</code></td><td><code>ExecApprovalsSetParamsSchema</code></td><td><code>{ path, exists, hash, file{version,socket{path?},defaults?,agents?} }</code>（socket.token 已脱敏）</td></tr>
+<tr><td><code>exec.approvals.node.get</code></td><td><code>ExecApprovalsNodeGetParamsSchema</code></td><td><code>ExecApprovalsSnapshot</code></td></tr>
+<tr><td><code>exec.approvals.node.set</code></td><td><code>ExecApprovalsNodeSetParamsSchema</code></td><td><code>节点侧 </code>system.execApprovals.set<code> 原样返回（对象）</code></td></tr>
+<tr><td><code>exec.approval.request</code></td><td><code>ExecApprovalRequestParamsSchema</code></td><td><code>两种：1) twoPhase=真先回 </code>{status:&quot;accepted&quot;,id,createdAtMs,expiresAtMs}<code>，随后回 </code>{id,decision,createdAtMs,expiresAtMs}<code>；2) 单阶段直接回后者</code></td></tr>
+<tr><td><code>exec.approval.waitDecision</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ id, decision, createdAtMs?, expiresAtMs? }</code></td></tr>
+<tr><td><code>exec.approval.resolve</code></td><td><code>ExecApprovalResolveParamsSchema</code></td><td><code>{ ok: true }</code></td></tr>
+<tr><td><code>secrets.reload</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ ok: true, warningCount }</code></td></tr>
+<tr><td><code>secrets.resolve</code></td><td><code>SecretsResolveParamsSchema</code></td><td><code>SecretsResolveResultSchema</code></td></tr>
+<tr><td><code>usage.status</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>UsageSummary</code>：<code>updatedAt, providers[]</code>（provider 项含 <code>provider, displayName, windows[], plan?, error?</code>）</td></tr>
+<tr><td><code>usage.cost</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>CostUsageSummary</code>：<code>updatedAt, days, daily[], totals</code>（含 token/cost 各分项）</td></tr>
+<tr><td><code>node.pair.request</code></td><td><code>NodePairRequestParamsSchema</code></td><td><code>{ status:&quot;pending&quot;, request, created }</code>（request 含 <code>requestId,nodeId,displayName?,platform?,version?,coreVersion?,uiVersion?,deviceFamily?,modelIdentifier?,caps?,commands?,permissions?,remoteIp?,silent?,isRepair?,ts</code>）</td></tr>
+<tr><td><code>node.pair.list</code></td><td><code>NodePairListParamsSchema</code></td><td><code>{ pending: NodePairingPendingRequest[], paired: NodePairingPairedNode[] }</code></td></tr>
+<tr><td><code>node.pair.approve</code></td><td><code>NodePairApproveParamsSchema</code></td><td><code>{ requestId, node }</code>（<code>node</code> 含 <code>nodeId,token,displayName?,platform?,version?,coreVersion?,uiVersion?,deviceFamily?,modelIdentifier?,caps?,commands?,permissions?,remoteIp?,bins?,createdAtMs,approvedAtMs,lastConnectedAtMs?</code>）</td></tr>
+<tr><td><code>node.pair.reject</code></td><td><code>NodePairRejectParamsSchema</code></td><td><code>{ requestId, nodeId }</code></td></tr>
+<tr><td><code>node.pair.verify</code></td><td><code>NodePairVerifyParamsSchema</code></td><td><code>{ ok, node? }</code></td></tr>
+<tr><td><code>device.pair.list</code></td><td><code>DevicePairListParamsSchema</code></td><td><code>{ pending: DevicePairingPendingRequest[], paired: PairedDevice(已脱敏)[] }</code></td></tr>
+<tr><td><code>device.pair.approve</code></td><td><code>DevicePairApproveParamsSchema</code></td><td><code>{ requestId, device }</code>（device 为脱敏后的 paired 设备）</td></tr>
+<tr><td><code>device.pair.reject</code></td><td><code>DevicePairRejectParamsSchema</code></td><td><code>{ requestId, deviceId }</code></td></tr>
+<tr><td><code>device.pair.remove</code></td><td><code>DevicePairRemoveParamsSchema</code></td><td><code>{ deviceId }</code></td></tr>
+<tr><td><code>device.token.rotate</code></td><td><code>DeviceTokenRotateParamsSchema</code></td><td><code>{ deviceId, role, token, scopes, rotatedAtMs }</code></td></tr>
+<tr><td><code>device.token.revoke</code></td><td><code>DeviceTokenRevokeParamsSchema</code></td><td><code>{ deviceId, role, revokedAtMs }</code></td></tr>
+<tr><td><code>node.rename</code></td><td><code>NodeRenameParamsSchema</code></td><td><code>{ nodeId, displayName }</code></td></tr>
+<tr><td><code>node.list</code></td><td><code>NodeListParamsSchema</code></td><td><code>{ ts, nodes:[{nodeId,displayName?,platform?,version?,coreVersion?,uiVersion?,deviceFamily?,modelIdentifier?,remoteIp?,caps,commands,pathEnv?,permissions?,connectedAtMs?,paired,connected}] }</code></td></tr>
+<tr><td><code>node.describe</code></td><td><code>NodeDescribeParamsSchema</code></td><td><code>{ ts,nodeId,displayName?,platform?,version?,coreVersion?,uiVersion?,deviceFamily?,modelIdentifier?,remoteIp?,caps,commands,pathEnv?,permissions?,connectedAtMs?,paired,connected }</code></td></tr>
+<tr><td><code>node.pending.enqueue</code></td><td><code>NodePendingEnqueueParamsSchema</code></td><td><code>NodePendingEnqueueResultSchema</code></td></tr>
+<tr><td><code>node.pending.pull</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ nodeId, actions:[{id,command,paramsJSON,enqueuedAtMs}] }</code></td></tr>
+<tr><td><code>node.pending.ack</code></td><td><code>NodePendingAckParamsSchema</code></td><td><code>{ nodeId, ackedIds, remainingCount }</code></td></tr>
+<tr><td><code>node.pending.drain</code></td><td><code>NodePendingDrainParamsSchema</code></td><td><code>NodePendingDrainResultSchema</code></td></tr>
+<tr><td><code>node.invoke</code></td><td><code>NodeInvokeParamsSchema</code></td><td><code>{ ok: true, nodeId, command, payload, payloadJSON }</code></td></tr>
+<tr><td><code>node.invoke.result</code></td><td><code>NodeInvokeResultParamsSchema</code></td><td><code>{ ok: true }</code> 或 <code>{ ok: true, ignored: true }</code></td></tr>
+<tr><td><code>node.event</code></td><td><code>NodeEventParamsSchema</code></td><td><code>{ ok: true }</code></td></tr>
+<tr><td><code>node.canvas.capability.refresh</code></td><td>无专用 <code>ParamsSchema</code></td><td><code>{ canvasCapability, canvasCapabilityExpiresAtMs, canvasHostUrl }</code></td></tr>
+<tr><td><code>browser.request</code></td><td>无专用 <code>ParamsSchema</code></td><td>按 <code>path/method</code> 动态返回：成功时为对应 browser route 的 <code>result.body</code>；字段由具体路由决定</td></tr>
+</tbody></table>
+</div></body></html>
