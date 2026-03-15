@@ -3,3 +3,6 @@ dist/
 target/
 .vite/
 *.log
+Docs/
+AGENTS.md
+SPEC.md
