@@ -1,18 +1,20 @@
+
+
 # ClawKeeper（龙虾饲养员）
 
 ClawKeeper 是一个基于 Tauri v2 的桌面应用，用于管理 OpenClaw Gateway 实例，支持本地与远程两种连接模式。
 
 ## 功能概览
 
-- 本地模式：通过 Tauri `invoke()` + WebSocket RPC 管理本机 Gateway
-- 远程模式：通过 WebSocket RPC 连接远程 Gateway（无本地文件系统权限）
+- **本地模式**：通过 Tauri `invoke()` + WebSocket RPC 管理本机 Gateway
+- **远程模式**：通过 WebSocket RPC 连接远程 Gateway（无本地文件系统权限）
 - 提供 Dashboard、Agents、Models、Settings 等管理页面
 
 ## 技术栈
 
-- 前端：TypeScript（原生 SPA）+ Vite 7 + Tailwind CSS v4
-- 后端：Rust + Tauri v2
-- 包管理器：pnpm
+- **前端**：TypeScript（原生 SPA）+ Vite 7 + Tailwind CSS v4
+- **后端**：Rust + Tauri v2
+- **包管理器**：pnpm
 
 ## 快速开始
 
@@ -39,7 +41,7 @@ pnpm tauri build
 
 ## 项目结构
 
-```text
+```
 src/        前端代码（页面、路由、状态与 WS 客户端）
 src-tauri/  Rust 后端与 Tauri 命令
 Docs/       参考资料（OpenClaw / ClawPanel / WS 方法）
