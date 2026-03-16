@@ -1,0 +1,26 @@
+{
+  "featureId": "sec-git-npm-config-pollution",
+  "reviewedAt": "2026-03-16T17:24:36.2375934+08:00",
+  "commitId": "d615dabed51a4090ece0fa871fc318c85785d91e",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass. The feature removes the previous global git/npm mutations and replaces them with child-process-scoped behavior. In `src-tauri/src/commands/install.rs`, registry values are validated as HTTP/HTTPS (`validate_registry_url`, line 51), converted to `--registry=...` (`registry_arg`, line 65), and threaded through npm view/install/uninstall flows (`run_npm_with_logs`, lines 141-227; callers at lines 284, 326, and 504). GitHub proxy rewrites are applied only via `Command::env()` / `tokio::process::Command::env()` (`apply_scoped_git_proxy_env*`, lines 69-88). Greps over the current code found no remaining `git config --global`, `npm config set registry`, or `std::env::set_var` usages. The frontend API contract remains compatible (`src/lib/api.ts:61-73`), which matches the handoff evidence that `pnpm build` and `cargo check` succeeded.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The repo-level worker bootstrap expects `.factory/services.yaml`, but this mission workspace did not provide it, so workers had to fall back to mission AGENTS guidance instead of the documented manifest-driven flow.",
+      "evidence": "Reading `D:\\TauriCode\\clawKeeper\\.factory\\services.yaml` returned ENOENT during this review, and the feature handoff's `skillFeedback.deviations[0]` says the worker could not read the manifest and used `pnpm build` / `cargo check` from mission AGENTS.md instead."
+    },
+    {
+      "area": "skills",
+      "observation": "`features.json` assigns this feature to `fullstack-worker`, but the corresponding skill was not available in the workspace, forcing the worker to bypass the expected skill procedure.",
+      "evidence": "`C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\features.json:401-402` sets `skillName` to `fullstack-worker`; reading `D:\\TauriCode\\clawKeeper\\.factory\\skills\\fullstack-worker\\SKILL.md` returned ENOENT, and the handoff `skillFeedback.deviations[1]` records `Skill \"fullstack-worker\" not found`."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed commit `d615dabed51a4090ece0fa871fc318c85785d91e` and the worker transcript skeleton for `sec-git-npm-config-pollution`. I found no feature-specific defects: the implementation satisfies the scoped git env, registry validation/forwarding, no-global-config, and frontend-compatibility assertions in scope. Shared-state gaps remain around missing `.factory/services.yaml` and the unavailable `fullstack-worker` skill."
+}

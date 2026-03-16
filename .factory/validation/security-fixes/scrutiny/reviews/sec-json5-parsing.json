@@ -1,0 +1,26 @@
+{
+  "featureId": "sec-json5-parsing",
+  "reviewedAt": "2026-03-16T17:23:51.9677254+08:00",
+  "commitId": "a4f9f6f98242232c81fbc76fe8bacadba29de268",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass. The feature adds `json5` in `src-tauri/Cargo.toml:19`, centralizes openclaw config parsing through `parse_openclaw_config_text` / `parse_openclaw_config_text_silent` in `src-tauri/src/commands/gateway.rs:117-122`, preserves BOM stripping via `strip_utf8_bom` at line 113, and routes every required openclaw.json call site through those helpers either directly or through the existing shared read/mutate helpers (`read_openclaw_config_value*` at lines 137-152 and `mutate_openclaw_config_at_path` at lines 198-215). The nine required paths are covered by direct/helper usage in `start_gateway` (679), `check_model_configured` (929), `update_gateway_config` via `update_gateway_config_at_path` (238-239, 946-948), `read_openclaw_config` (954), `get_gateway_info` (1052), `update_agent_identity` via `update_agent_identity_at_path` (307-313, 1276-1278), `update_agent_model` via `update_agent_model_at_path` (349-350, 1282-1284), `get_agent_channels` (1289-1291), and `set_agent_channels` via `set_agent_channels_at_path` (369-374, 1305-1307). Non-config JSON parsing remains on `serde_json` (for example `gateway.rs:81, 434, 968, 982, 1018, 1149, 1167, 1327`), while config writes still emit standard JSON through `serde_json::to_string_pretty` in `gateway.rs:175`. New tests in `gateway.rs:1490-1589` cover comments, trailing commas, unquoted keys, standard JSON, BOM+JSON5, and Chinese parse errors, matching VAL-SEC-012 through VAL-SEC-015; VAL-SEC-016 is supported by the handoff/transcript verification for `cargo test`, `cargo check`, and `pnpm build`.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The worker procedure expects repo-local shared-state files (`.factory/services.yaml` and `.factory/library/`), but they are absent in this workspace, so the documented bootstrap path cannot be followed as written.",
+      "evidence": "`worker-transcripts.jsonl` entry for session `a6abbb9c-5382-4a78-9c4e-38ee6522cade` shows a `Read` of `D:\\TauriCode\\clawKeeper\\.factory\\services.yaml` failing with ENOENT and an `LS` attempt on `D:\\TauriCode\\clawKeeper\\.factory\\library`; current review also found no repo `.factory` directory and no `services.yaml` / `library` under `C:\\Users\\17053\\.factory` via `Glob`."
+    },
+    {
+      "area": "skills",
+      "observation": "The mission feature requires `skillName: rust-worker`, but that skill definition is not present in the available shared state, so the worker could not follow the prescribed skill-driven flow.",
+      "evidence": "`features.json:472-475` sets `skillName` to `rust-worker`; the transcript skeleton for session `a6abbb9c-5382-4a78-9c4e-38ee6522cade` shows a `Skill` invocation for `rust-worker`; the handoff marks `skillFeedback.followedProcedure` false for that reason; and `Glob` over `C:\\Users\\17053\\.factory` found no `rust-worker/**/SKILL.md`."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed commit `a4f9f6f98242232c81fbc76fe8bacadba29de268` and the worker transcript for `sec-json5-parsing`. The implementation satisfies the requested JSON5 config parsing coverage, preserves `serde_json` for output/non-config JSON, keeps BOM handling, adds the required parsing tests, and supports the claimed validation assertions."
+}

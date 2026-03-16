@@ -1,0 +1,26 @@
+{
+  "featureId": "sec-config-mutex-atomic-write",
+  "reviewedAt": "2026-03-16T17:25:44.937343+08:00",
+  "commitId": "bdbfe5942fae739b244d26a834e3bda864179399",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass. The feature introduces a module-level `OPENCLAW_CONFIG_WRITE_LOCK` in `src-tauri/src/commands/gateway.rs:13` and routes all six required write paths through locked helpers: `ensure_initial_openclaw_config` for `start_gateway` (`gateway.rs:218-236`, `gateway.rs:668-676`), `update_gateway_config_at_path` (`gateway.rs:238-300`, `gateway.rs:946-948`), `write_openclaw_config_at_path` (`gateway.rs:302-305`, `gateway.rs:1037-1039`), `update_agent_identity_at_path` (`gateway.rs:307-347`, `gateway.rs:1276-1278`), `update_agent_model_at_path` (`gateway.rs:349-367`, `gateway.rs:1282-1284`), and `set_agent_channels_at_path` (`gateway.rs:369-390`, `gateway.rs:1305-1307`). Atomic writes go through same-directory temp names from `next_openclaw_config_temp_path` (`gateway.rs:159-166`), `File::sync_all()` plus `std::fs::rename` in `write_openclaw_config_atomically` (`gateway.rs:169-196`), and explicit temp cleanup on failure at `gateway.rs:192-193`. Read-only config paths remain outside the mutex, matching the lock-scope requirement. The concurrent-write test at `gateway.rs:1406-1487` proves both mutations survive serialized access, and the current code state still satisfies VAL-CROSS-002 because config reads now flow through `parse_openclaw_config_text` / `read_openclaw_config_value*` (`gateway.rs:117-152`, `gateway.rs:199-215`) before the same atomic writer persists standard JSON. I found no `unwrap()` / `expect()` added inside the modified `#[tauri::command]` functions, so VAL-SEC-018 is met as well.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The worker bootstrap expects repo-local shared-state files (`.factory/services.yaml`, `.factory/init.sh`, and `.factory/library/`), but this workspace only has `.factory/validation`, so the documented startup flow cannot be followed as written.",
+      "evidence": "The transcript skeleton for session `3ff092f2-11aa-468f-8128-75c615e502c7` shows `Read` attempts for `D:\\TauriCode\\clawKeeper\\.factory\\services.yaml` and `D:\\TauriCode\\clawKeeper\\.factory\\init.sh` plus an `LS` on `D:\\TauriCode\\clawKeeper\\.factory\\library`; the handoff `skillFeedback.deviations[0]` says those paths were absent; current `LS` of `D:\\TauriCode\\clawKeeper\\.factory` shows only `validation/`."
+    },
+    {
+      "area": "skills",
+      "observation": "The mission metadata requires `skillName: rust-worker`, but no shared skill definition for `rust-worker` is available, so the worker had to bypass the prescribed skill-driven flow.",
+      "evidence": "The `features.json` entry for `sec-config-mutex-atomic-write` sets `skillName` to `rust-worker`; the transcript skeleton for session `3ff092f2-11aa-468f-8128-75c615e502c7` contains `## Tool: Skill` with `{ \"skill\": \"rust-worker\" }` followed by `Error: Skill \"rust-worker\" not found`; the handoff marks `skillFeedback.followedProcedure` false for that reason; and `Glob` over both `D:\\TauriCode\\clawKeeper\\.factory` and `C:\\Users\\17053\\.factory` found no `rust-worker` `SKILL.md`."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed commit `bdbfe5942fae739b244d26a834e3bda864179399`, the worker transcript skeleton, and the current `gateway.rs` state for `sec-config-mutex-atomic-write`. The lock coverage, same-directory temp-file atomic replace path, temp-file cleanup, concurrent-write protection, and current JSON5 interaction all match the feature requirements, so the review passes; only shared-state/bootstrap gaps were noted."
+}
