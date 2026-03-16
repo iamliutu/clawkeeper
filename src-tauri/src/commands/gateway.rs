@@ -1,10 +1,17 @@
 use serde::Serialize;
+use std::io::Write;
+use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{
+    atomic::{AtomicBool, AtomicU64, Ordering},
+    LazyLock, Mutex, MutexGuard,
+};
 
 const NO_WINDOW: u32 = 0x08000000;
 
 static OPENCLAW_IN_WSL: AtomicBool = AtomicBool::new(false);
+static OPENCLAW_CONFIG_WRITE_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
+static OPENCLAW_CONFIG_TEMP_COUNTER: AtomicU64 = AtomicU64::new(0);
 
 fn generate_gateway_token() -> String {
     use rand::rngs::OsRng;
@@ -101,6 +108,279 @@ pub struct GatewayInfo {
     pub auth_mode: String,
     pub token: Option<String>,
     pub config_path: Option<String>,
+}
+
+fn strip_utf8_bom(text: &str) -> &str {
+    text.trim_start_matches('\u{feff}')
+}
+
+fn openclaw_config_path() -> Result<PathBuf, String> {
+    dirs::home_dir()
+        .map(|h| h.join(".openclaw").join("openclaw.json"))
+        .ok_or("无法获取用户目录".to_string())
+}
+
+fn lock_openclaw_config_write() -> Result<MutexGuard<'static, ()>, String> {
+    OPENCLAW_CONFIG_WRITE_LOCK
+        .lock()
+        .map_err(|_| "配置文件正在恢复中，请重启程序后重试".to_string())
+}
+
+fn read_openclaw_config_value(path: &Path) -> Result<serde_json::Value, String> {
+    let text = std::fs::read_to_string(path).map_err(|e| format!("读取配置失败: {e}"))?;
+    let text = strip_utf8_bom(&text);
+    if text.trim().is_empty() {
+        return Ok(serde_json::json!({}));
+    }
+    serde_json::from_str(text).map_err(|e| format!("解析配置失败: {e}"))
+}
+
+fn read_openclaw_config_value_or_default(path: &Path) -> Result<serde_json::Value, String> {
+    match std::fs::read_to_string(path) {
+        Ok(text) => {
+            let text = strip_utf8_bom(&text);
+            if text.trim().is_empty() {
+                Ok(serde_json::json!({}))
+            } else {
+                serde_json::from_str(text).map_err(|e| format!("解析配置失败: {e}"))
+            }
+        }
+        Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(serde_json::json!({})),
+        Err(err) => Err(format!("读取配置失败: {err}")),
+    }
+}
+
+fn next_openclaw_config_temp_path(path: &Path) -> Result<PathBuf, String> {
+    let parent = path.parent().ok_or("配置路径无效".to_string())?;
+    let file_name = path
+        .file_name()
+        .and_then(|name| name.to_str())
+        .ok_or("配置文件名无效".to_string())?;
+    let suffix = OPENCLAW_CONFIG_TEMP_COUNTER.fetch_add(1, Ordering::Relaxed);
+    Ok(parent.join(format!(".{file_name}.tmp-{}-{suffix}", std::process::id())))
+}
+
+fn write_openclaw_config_atomically(path: &Path, config: &serde_json::Value) -> Result<(), String> {
+    if let Some(parent) = path.parent() {
+        std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败: {e}"))?;
+    }
+
+    let temp_path = next_openclaw_config_temp_path(path)?;
+    let output = serde_json::to_string_pretty(config).map_err(|e| format!("序列化失败: {e}"))?;
+
+    let write_result = (|| -> Result<(), String> {
+        let mut temp_file = std::fs::File::create(&temp_path)
+            .map_err(|e| format!("创建临时配置失败: {e}"))?;
+        temp_file
+            .write_all(output.as_bytes())
+            .map_err(|e| format!("写入临时配置失败: {e}"))?;
+        temp_file
+            .sync_all()
+            .map_err(|e| format!("保存临时配置失败: {e}"))?;
+        drop(temp_file);
+
+        std::fs::rename(&temp_path, path).map_err(|e| format!("替换配置失败: {e}"))?;
+        Ok(())
+    })();
+
+    if write_result.is_err() {
+        let _ = std::fs::remove_file(&temp_path);
+    }
+
+    write_result
+}
+
+fn mutate_openclaw_config_at_path<T, F>(
+    path: &Path,
+    allow_missing: bool,
+    mutator: F,
+) -> Result<T, String>
+where
+    F: FnOnce(&mut serde_json::Value) -> Result<T, String>,
+{
+    let _lock = lock_openclaw_config_write()?;
+    let mut config = if allow_missing {
+        read_openclaw_config_value_or_default(path)?
+    } else {
+        read_openclaw_config_value(path)?
+    };
+    let result = mutator(&mut config)?;
+    write_openclaw_config_atomically(path, &config)?;
+    Ok(result)
+}
+
+fn ensure_initial_openclaw_config(path: &Path) -> Result<(), String> {
+    let _lock = lock_openclaw_config_write()?;
+    if path.exists() {
+        return Ok(());
+    }
+
+    let token = generate_gateway_token();
+    let initial_config = serde_json::json!({
+        "gateway": {
+            "mode": "local",
+            "auth": {
+                "mode": "token",
+                "token": token
+            }
+        }
+    });
+
+    write_openclaw_config_atomically(path, &initial_config)
+}
+
+fn update_gateway_config_at_path(path: &Path, key: String, value: String) -> Result<(), String> {
+    mutate_openclaw_config_at_path(path, true, move |json| {
+        let gw = json
+            .as_object_mut()
+            .ok_or("配置格式错误")?
+            .entry("gateway")
+            .or_insert_with(|| serde_json::json!({}))
+            .as_object_mut()
+            .ok_or("gateway 格式错误")?;
+
+        match key.as_str() {
+            "port" => {
+                let port: u16 = value.parse().map_err(|_| "端口号无效")?;
+                if port < 1024 {
+                    return Err("端口号需在 1024-65535 之间".to_string());
+                }
+                gw.insert("port".to_string(), serde_json::json!(port));
+            }
+            "mode" => {
+                if value != "local" && value != "remote" {
+                    return Err("模式只能是 local 或 remote".to_string());
+                }
+                gw.insert("mode".to_string(), serde_json::json!(value));
+            }
+            "bind" => {
+                if !["loopback", "0.0.0.0", "lan"].contains(&value.as_str()) {
+                    return Err("绑定地址只能是 loopback、0.0.0.0 或 lan".to_string());
+                }
+                gw.insert("bind".to_string(), serde_json::json!(value));
+            }
+            "auth.mode" => {
+                if value != "token" && value != "password" {
+                    return Err("认证方式只能是 token 或 password".to_string());
+                }
+                let auth = gw
+                    .entry("auth")
+                    .or_insert_with(|| serde_json::json!({}))
+                    .as_object_mut()
+                    .ok_or("auth 格式错误")?;
+                auth.insert("mode".to_string(), serde_json::json!(value));
+            }
+            "auth.token" => {
+                let auth = gw
+                    .entry("auth")
+                    .or_insert_with(|| serde_json::json!({}))
+                    .as_object_mut()
+                    .ok_or("auth 格式错误")?;
+                auth.insert("token".to_string(), serde_json::json!(value));
+            }
+            "auth.password" => {
+                let auth = gw
+                    .entry("auth")
+                    .or_insert_with(|| serde_json::json!({}))
+                    .as_object_mut()
+                    .ok_or("auth 格式错误")?;
+                auth.insert("password".to_string(), serde_json::json!(value));
+            }
+            _ => return Err(format!("不支持的配置项: {key}")),
+        }
+
+        Ok(())
+    })
+}
+
+fn write_openclaw_config_at_path(path: &Path, config: serde_json::Value) -> Result<(), String> {
+    let _lock = lock_openclaw_config_write()?;
+    write_openclaw_config_atomically(path, &config)
+}
+
+fn update_agent_identity_at_path(
+    path: &Path,
+    id: String,
+    name: Option<String>,
+    emoji: Option<String>,
+) -> Result<String, String> {
+    mutate_openclaw_config_at_path(path, false, move |config| {
+        ensure_agents_list(config)?;
+
+        let agents_list = config
+            .pointer_mut("/agents/list")
+            .and_then(|l| l.as_array_mut())
+            .ok_or("配置格式错误")?;
+
+        let agent = find_or_create_agent(agents_list, &id)?;
+
+        if agent.get("identity").and_then(|i| i.as_object()).is_none() {
+            agent
+                .as_object_mut()
+                .ok_or("Agent 格式错误")?
+                .insert("identity".to_string(), serde_json::json!({}));
+        }
+        let identity = agent
+            .get_mut("identity")
+            .and_then(|i| i.as_object_mut())
+            .ok_or("identity 格式错误")?;
+
+        if let Some(n) = name {
+            if !n.is_empty() {
+                identity.insert("name".to_string(), serde_json::Value::String(n));
+            }
+        }
+        if let Some(e) = emoji {
+            if !e.is_empty() {
+                identity.insert("emoji".to_string(), serde_json::Value::String(e));
+            }
+        }
+
+        Ok("已更新".to_string())
+    })
+}
+
+fn update_agent_model_at_path(path: &Path, id: String, model: String) -> Result<String, String> {
+    mutate_openclaw_config_at_path(path, false, move |config| {
+        ensure_agents_list(config)?;
+
+        let agents_list = config
+            .pointer_mut("/agents/list")
+            .and_then(|l| l.as_array_mut())
+            .ok_or("配置格式错误")?;
+
+        let agent = find_or_create_agent(agents_list, &id)?;
+
+        agent
+            .as_object_mut()
+            .ok_or("Agent 格式错误")?
+            .insert("model".to_string(), serde_json::json!({ "primary": model }));
+
+        Ok("已更新".to_string())
+    })
+}
+
+fn set_agent_channels_at_path(
+    path: &Path,
+    id: String,
+    channels: serde_json::Value,
+) -> Result<String, String> {
+    mutate_openclaw_config_at_path(path, false, move |config| {
+        ensure_agents_list(config)?;
+
+        let agents_list = config
+            .pointer_mut("/agents/list")
+            .and_then(|l| l.as_array_mut())
+            .ok_or("配置格式错误")?;
+
+        let agent = find_or_create_agent(agents_list, &id)?;
+        agent
+            .as_object_mut()
+            .ok_or("Agent 格式错误")?
+            .insert("channels".to_string(), channels);
+
+        Ok("已保存".to_string())
+    })
 }
 
 fn hidden_cmd(program: &str, args: &[&str]) -> Option<std::process::Output> {
@@ -384,50 +664,35 @@ pub async fn start_gateway() -> Result<String, String> {
         return Ok("Gateway 已在运行中".to_string());
     }
 
+    let config_path = openclaw_config_path()?;
+
     // Ensure config file exists before starting
-    if let Some(config_path) = dirs::home_dir().map(|h| h.join(".openclaw").join("openclaw.json")) {
-        if !config_path.exists() {
-            if let Some(parent) = config_path.parent() {
-                let _ = std::fs::create_dir_all(parent);
-            }
-            let token = generate_gateway_token();
-            let initial_config = serde_json::json!({
-                "gateway": {
-                    "mode": "local",
-                    "auth": {
-                        "mode": "token",
-                        "token": token
-                    }
-                }
-            });
-            let _ = std::fs::write(&config_path, serde_json::to_string_pretty(&initial_config).unwrap_or_default());
-        }
-    }
+    ensure_initial_openclaw_config(&config_path)?;
 
     // Pre-flight: check config validity before starting
-    if let Some(config_path) = dirs::home_dir().map(|h| h.join(".openclaw").join("openclaw.json")) {
-        if let Ok(text) = std::fs::read_to_string(&config_path) {
-            let text = text.trim_start_matches('\u{feff}');
-            if let Ok(json) = serde_json::from_str::<serde_json::Value>(text) {
-                let auth_mode = json.pointer("/gateway/auth/mode").and_then(|v| v.as_str()).unwrap_or("token");
-                if auth_mode == "password" {
-                    let has_pw = json.pointer("/gateway/auth/password")
-                        .and_then(|v| v.as_str())
-                        .map(|s| !s.is_empty())
-                        .unwrap_or(false);
-                    if !has_pw {
-                        return Err("启动失败: 认证方式为「密码」但未设置密码，请在设置页配置密码或切换为 Token 认证".to_string());
-                    }
-                }
-                if auth_mode == "token" {
-                    let has_token = json.pointer("/gateway/auth/token")
-                        .and_then(|v| v.as_str())
-                        .map(|s| !s.is_empty())
-                        .unwrap_or(false);
-                    if !has_token {
-                        return Err("启动失败: 认证方式为「Token」但未设置 Token，请在设置页配置".to_string());
-                    }
-                }
+    if let Ok(json) = read_openclaw_config_value_or_default(&config_path) {
+        let auth_mode = json
+            .pointer("/gateway/auth/mode")
+            .and_then(|v| v.as_str())
+            .unwrap_or("token");
+        if auth_mode == "password" {
+            let has_pw = json
+                .pointer("/gateway/auth/password")
+                .and_then(|v| v.as_str())
+                .map(|s| !s.is_empty())
+                .unwrap_or(false);
+            if !has_pw {
+                return Err("启动失败: 认证方式为「密码」但未设置密码，请在设置页配置密码或切换为 Token 认证".to_string());
+            }
+        }
+        if auth_mode == "token" {
+            let has_token = json
+                .pointer("/gateway/auth/token")
+                .and_then(|v| v.as_str())
+                .map(|s| !s.is_empty())
+                .unwrap_or(false);
+            if !has_token {
+                return Err("启动失败: 认证方式为「Token」但未设置 Token，请在设置页配置".to_string());
             }
         }
     }
@@ -676,81 +941,14 @@ pub fn check_model_configured() -> bool {
 
 #[tauri::command]
 pub fn update_gateway_config(key: String, value: String) -> Result<(), String> {
-    let path = dirs::home_dir()
-        .map(|h| h.join(".openclaw").join("openclaw.json"))
-        .ok_or("无法获取用户目录")?;
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
-    let text = text.trim_start_matches('\u{feff}');
-    let mut json: serde_json::Value = if text.trim().is_empty() {
-        serde_json::json!({})
-    } else {
-        serde_json::from_str(text).map_err(|e| format!("解析配置失败: {e}"))?
-    };
-
-    let gw = json.as_object_mut().ok_or("配置格式错误")?
-        .entry("gateway").or_insert_with(|| serde_json::json!({}))
-        .as_object_mut().ok_or("gateway 格式错误")?;
-
-    match key.as_str() {
-        "port" => {
-            let port: u16 = value.parse().map_err(|_| "端口号无效")?;
-            if port < 1024 {
-                return Err("端口号需在 1024-65535 之间".to_string());
-            }
-            gw.insert("port".to_string(), serde_json::json!(port));
-        }
-        "mode" => {
-            if value != "local" && value != "remote" {
-                return Err("模式只能是 local 或 remote".to_string());
-            }
-            gw.insert("mode".to_string(), serde_json::json!(value));
-        }
-        "bind" => {
-            if !["loopback", "0.0.0.0", "lan"].contains(&value.as_str()) {
-                return Err("绑定地址只能是 loopback、0.0.0.0 或 lan".to_string());
-            }
-            gw.insert("bind".to_string(), serde_json::json!(value));
-        }
-        "auth.mode" => {
-            if value != "token" && value != "password" {
-                return Err("认证方式只能是 token 或 password".to_string());
-            }
-            let auth = gw.entry("auth").or_insert_with(|| serde_json::json!({}))
-                .as_object_mut().ok_or("auth 格式错误")?;
-            auth.insert("mode".to_string(), serde_json::json!(value));
-        }
-        "auth.token" => {
-            let auth = gw.entry("auth").or_insert_with(|| serde_json::json!({}))
-                .as_object_mut().ok_or("auth 格式错误")?;
-            auth.insert("token".to_string(), serde_json::json!(value));
-        }
-        "auth.password" => {
-            let auth = gw.entry("auth").or_insert_with(|| serde_json::json!({}))
-                .as_object_mut().ok_or("auth 格式错误")?;
-            auth.insert("password".to_string(), serde_json::json!(value));
-        }
-        _ => return Err(format!("不支持的配置项: {key}")),
-    }
-
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败: {e}"))?;
-    }
-    let output = serde_json::to_string_pretty(&json).map_err(|e| format!("序列化失败: {e}"))?;
-    std::fs::write(&path, output).map_err(|e| format!("写入配置失败: {e}"))?;
-    Ok(())
+    let path = openclaw_config_path()?;
+    update_gateway_config_at_path(&path, key, value)
 }
 
 #[tauri::command]
 pub fn read_openclaw_config() -> Result<serde_json::Value, String> {
-    let path = dirs::home_dir()
-        .map(|h| h.join(".openclaw").join("openclaw.json"))
-        .ok_or("无法获取用户目录")?;
-    let text = std::fs::read_to_string(&path).unwrap_or_default();
-    let text = text.trim_start_matches('\u{feff}');
-    if text.trim().is_empty() {
-        return Ok(serde_json::json!({}));
-    }
-    serde_json::from_str(text).map_err(|e| format!("解析失败: {e}"))
+    let path = openclaw_config_path()?;
+    read_openclaw_config_value_or_default(&path).map_err(|e| e.replacen("解析配置失败", "解析失败", 1))
 }
 
 #[tauri::command]
@@ -834,14 +1032,8 @@ pub fn read_channel_allow_from(channel: String) -> Result<serde_json::Value, Str
 
 #[tauri::command]
 pub fn write_openclaw_config(config: serde_json::Value) -> Result<(), String> {
-    let path = dirs::home_dir()
-        .map(|h| h.join(".openclaw").join("openclaw.json"))
-        .ok_or("无法获取用户目录")?;
-    if let Some(parent) = path.parent() {
-        std::fs::create_dir_all(parent).map_err(|e| format!("创建目录失败: {e}"))?;
-    }
-    let output = serde_json::to_string_pretty(&config).map_err(|e| format!("序列化失败: {e}"))?;
-    std::fs::write(&path, output).map_err(|e| format!("写入失败: {e}"))
+    let path = openclaw_config_path()?;
+    write_openclaw_config_at_path(&path, config).map_err(|e| e.replacen("替换配置失败", "写入失败", 1))
 }
 
 #[tauri::command]
@@ -1035,10 +1227,12 @@ pub async fn delete_agent(id: String) -> Result<String, String> {
     .map_err(|e| format!("任务执行失败: {e}"))?
 }
 
-fn ensure_agents_list(config: &mut serde_json::Value) {
-    let agents = config.as_object_mut().unwrap()
-        .entry("agents").or_insert_with(|| serde_json::json!({}));
-    let agents_obj = agents.as_object_mut().unwrap();
+fn ensure_agents_list(config: &mut serde_json::Value) -> Result<(), String> {
+    let root = config.as_object_mut().ok_or("配置格式错误")?;
+    let agents = root
+        .entry("agents")
+        .or_insert_with(|| serde_json::json!({}));
+    let agents_obj = agents.as_object_mut().ok_or("agents 格式错误")?;
     if agents_obj.get("list").and_then(|l| l.as_array()).is_none() {
         // Build a default "main" entry from agents.defaults
         let workspace = agents_obj.get("defaults")
@@ -1059,11 +1253,15 @@ fn ensure_agents_list(config: &mut serde_json::Value) {
             "identity": { "name": "眼神清澈的大学生" },
         });
         if let Some(mp) = model_primary {
-            main_agent.as_object_mut().unwrap()
+            main_agent
+                .as_object_mut()
+                .ok_or("默认 Agent 格式错误")?
                 .insert("model".to_string(), serde_json::json!({ "primary": mp }));
         }
         agents_obj.insert("list".to_string(), serde_json::json!([main_agent]));
     }
+
+    Ok(())
 }
 
 fn find_or_create_agent<'a>(list: &'a mut Vec<serde_json::Value>, id: &str) -> Result<&'a mut serde_json::Value, String> {
@@ -1076,58 +1274,14 @@ fn find_or_create_agent<'a>(list: &'a mut Vec<serde_json::Value>, id: &str) -> R
 
 #[tauri::command]
 pub fn update_agent_identity(id: String, name: Option<String>, emoji: Option<String>) -> Result<String, String> {
-    let path = openclaw_dir().join("openclaw.json");
-    let content = std::fs::read_to_string(&path).map_err(|e| format!("读取配置失败: {e}"))?;
-    let content = content.trim_start_matches('\u{feff}');
-    let mut config: serde_json::Value = serde_json::from_str(content).map_err(|e| format!("解析 JSON 失败: {e}"))?;
-
-    ensure_agents_list(&mut config);
-
-    let agents_list = config.pointer_mut("/agents/list")
-        .and_then(|l| l.as_array_mut())
-        .ok_or("配置格式错误")?;
-
-    let agent = find_or_create_agent(agents_list, &id)?;
-
-    if agent.get("identity").and_then(|i| i.as_object()).is_none() {
-        agent.as_object_mut().ok_or("Agent 格式错误")?
-            .insert("identity".to_string(), serde_json::json!({}));
-    }
-    let identity = agent.get_mut("identity").and_then(|i| i.as_object_mut()).ok_or("identity 格式错误")?;
-
-    if let Some(n) = name {
-        if !n.is_empty() { identity.insert("name".to_string(), serde_json::Value::String(n)); }
-    }
-    if let Some(e) = emoji {
-        if !e.is_empty() { identity.insert("emoji".to_string(), serde_json::Value::String(e)); }
-    }
-
-    let json = serde_json::to_string_pretty(&config).map_err(|e| format!("序列化失败: {e}"))?;
-    std::fs::write(&path, json).map_err(|e| format!("写入配置失败: {e}"))?;
-    Ok("已更新".to_string())
+    let path = openclaw_config_path()?;
+    update_agent_identity_at_path(&path, id, name, emoji)
 }
 
 #[tauri::command]
 pub fn update_agent_model(id: String, model: String) -> Result<String, String> {
-    let path = openclaw_dir().join("openclaw.json");
-    let content = std::fs::read_to_string(&path).map_err(|e| format!("读取配置失败: {e}"))?;
-    let content = content.trim_start_matches('\u{feff}');
-    let mut config: serde_json::Value = serde_json::from_str(content).map_err(|e| format!("解析 JSON 失败: {e}"))?;
-
-    ensure_agents_list(&mut config);
-
-    let agents_list = config.pointer_mut("/agents/list")
-        .and_then(|l| l.as_array_mut())
-        .ok_or("配置格式错误")?;
-
-    let agent = find_or_create_agent(agents_list, &id)?;
-
-    agent.as_object_mut().ok_or("Agent 格式错误")?
-        .insert("model".to_string(), serde_json::json!({ "primary": model }));
-
-    let json = serde_json::to_string_pretty(&config).map_err(|e| format!("序列化失败: {e}"))?;
-    std::fs::write(&path, json).map_err(|e| format!("写入配置失败: {e}"))?;
-    Ok("已更新".to_string())
+    let path = openclaw_config_path()?;
+    update_agent_model_at_path(&path, id, model)
 }
 
 #[tauri::command]
@@ -1150,24 +1304,8 @@ pub fn get_agent_channels(id: String) -> Result<serde_json::Value, String> {
 
 #[tauri::command]
 pub fn set_agent_channels(id: String, channels: serde_json::Value) -> Result<String, String> {
-    let path = openclaw_dir().join("openclaw.json");
-    let content = std::fs::read_to_string(&path).map_err(|e| format!("读取配置失败: {e}"))?;
-    let content = content.trim_start_matches('\u{feff}');
-    let mut config: serde_json::Value = serde_json::from_str(content).map_err(|e| format!("解析 JSON 失败: {e}"))?;
-
-    ensure_agents_list(&mut config);
-
-    let agents_list = config.pointer_mut("/agents/list")
-        .and_then(|l| l.as_array_mut())
-        .ok_or("配置格式错误")?;
-
-    let agent = find_or_create_agent(agents_list, &id)?;
-    agent.as_object_mut().ok_or("Agent 格式错误")?
-        .insert("channels".to_string(), channels);
-
-    let json = serde_json::to_string_pretty(&config).map_err(|e| format!("序列化失败: {e}"))?;
-    std::fs::write(&path, json).map_err(|e| format!("写入配置失败: {e}"))?;
-    Ok("已保存".to_string())
+    let path = openclaw_config_path()?;
+    set_agent_channels_at_path(&path, id, channels)
 }
 
 #[tauri::command]
@@ -1222,7 +1360,25 @@ pub fn open_directory(path: String) -> Result<(), String> {
 
 #[cfg(test)]
 mod tests {
-    use super::generate_gateway_token;
+    use super::{
+        generate_gateway_token, mutate_openclaw_config_at_path, read_openclaw_config_value,
+        write_openclaw_config_atomically,
+    };
+    use std::fs;
+    use std::path::PathBuf;
+    use std::sync::{Arc, Barrier};
+    use std::thread;
+    use std::time::Duration;
+
+    fn test_config_path(test_name: &str) -> PathBuf {
+        let path = std::env::temp_dir().join(format!(
+            "clawkeeper-gateway-tests-{}-{test_name}",
+            std::process::id()
+        ));
+        let _ = fs::remove_dir_all(&path);
+        fs::create_dir_all(&path).expect("should create test directory");
+        path.join("openclaw.json")
+    }
 
     #[test]
     fn test_generate_token_length() {
@@ -1241,5 +1397,89 @@ mod tests {
     fn test_generate_token_hex_format() {
         let token = generate_gateway_token();
         assert!(token.chars().all(|ch| ch.is_ascii_hexdigit()));
+    }
+
+    #[test]
+    fn test_concurrent_config_writes_preserve_both_changes() {
+        let path = test_config_path("concurrent-writes");
+        let initial = serde_json::json!({
+            "gateway": {
+                "mode": "local",
+                "auth": {
+                    "mode": "token",
+                    "token": "abc123"
+                }
+            },
+            "agents": {
+                "list": [
+                    {
+                        "id": "main",
+                        "default": true,
+                        "workspace": "workspace",
+                        "identity": {
+                            "name": "测试 Agent"
+                        }
+                    }
+                ]
+            }
+        });
+        write_openclaw_config_atomically(&path, &initial).expect("should seed config");
+
+        let barrier = Arc::new(Barrier::new(2));
+        let path_a = path.clone();
+        let barrier_a = Arc::clone(&barrier);
+        let first = thread::spawn(move || {
+            barrier_a.wait();
+            mutate_openclaw_config_at_path(&path_a, false, |config| {
+                let gateway = config
+                    .pointer_mut("/gateway")
+                    .and_then(|value| value.as_object_mut())
+                    .ok_or("gateway 格式错误")?;
+                gateway.insert("bind".to_string(), serde_json::json!("lan"));
+                thread::sleep(Duration::from_millis(150));
+                Ok(())
+            })
+        });
+
+        let path_b = path.clone();
+        let barrier_b = Arc::clone(&barrier);
+        let second = thread::spawn(move || {
+            barrier_b.wait();
+            mutate_openclaw_config_at_path(&path_b, false, |config| {
+                let agents = config
+                    .pointer_mut("/agents/list")
+                    .and_then(|value| value.as_array_mut())
+                    .ok_or("agents.list 格式错误")?;
+                let main_agent = agents
+                    .iter_mut()
+                    .find(|agent| agent.get("id").and_then(|value| value.as_str()) == Some("main"))
+                    .ok_or("main Agent 不存在")?;
+                main_agent
+                    .as_object_mut()
+                    .ok_or("Agent 格式错误")?
+                    .insert(
+                        "model".to_string(),
+                        serde_json::json!({ "primary": "claude-3-7-sonnet" }),
+                    );
+                Ok(())
+            })
+        });
+
+        first.join().expect("first writer should finish").expect("first writer should succeed");
+        second.join().expect("second writer should finish").expect("second writer should succeed");
+
+        let final_config = read_openclaw_config_value(&path).expect("should read final config");
+        assert_eq!(
+            final_config.pointer("/gateway/bind").and_then(|value| value.as_str()),
+            Some("lan")
+        );
+        assert_eq!(
+            final_config
+                .pointer("/agents/list/0/model/primary")
+                .and_then(|value| value.as_str()),
+            Some("claude-3-7-sonnet")
+        );
+
+        let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
     }
 }
