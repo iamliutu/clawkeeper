@@ -6,6 +6,20 @@ const NO_WINDOW: u32 = 0x08000000;
 
 static OPENCLAW_IN_WSL: AtomicBool = AtomicBool::new(false);
 
+fn generate_gateway_token() -> String {
+    use rand::rngs::OsRng;
+    use rand::RngCore;
+
+    let mut bytes = [0u8; 32];
+    OsRng.fill_bytes(&mut bytes);
+
+    let mut token = String::with_capacity(64);
+    for byte in bytes {
+        token.push_str(&format!("{byte:02x}"));
+    }
+    token
+}
+
 fn is_wsl_mode() -> bool {
     OPENCLAW_IN_WSL.load(Ordering::Relaxed)
 }
@@ -376,19 +390,7 @@ pub async fn start_gateway() -> Result<String, String> {
             if let Some(parent) = config_path.parent() {
                 let _ = std::fs::create_dir_all(parent);
             }
-            let token = {
-                use std::collections::hash_map::DefaultHasher;
-                use std::hash::{Hash, Hasher};
-                use std::time::{SystemTime, UNIX_EPOCH};
-                let mut hasher = DefaultHasher::new();
-                SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default().as_nanos().hash(&mut hasher);
-                std::process::id().hash(&mut hasher);
-                let h1 = hasher.finish();
-                hasher = DefaultHasher::new();
-                (h1 ^ 0xdeadbeef).hash(&mut hasher);
-                let h2 = hasher.finish();
-                format!("{:016x}{:016x}", h1, h2)
-            };
+            let token = generate_gateway_token();
             let initial_config = serde_json::json!({
                 "gateway": {
                     "mode": "local",
@@ -1216,4 +1218,28 @@ pub fn open_directory(path: String) -> Result<(), String> {
             .map_err(|e| format!("打开目录失败: {e}"))?;
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::generate_gateway_token;
+
+    #[test]
+    fn test_generate_token_length() {
+        let token = generate_gateway_token();
+        assert_eq!(token.len(), 64);
+    }
+
+    #[test]
+    fn test_generate_token_uniqueness() {
+        let first = generate_gateway_token();
+        let second = generate_gateway_token();
+        assert_ne!(first, second);
+    }
+
+    #[test]
+    fn test_generate_token_hex_format() {
+        let token = generate_gateway_token();
+        assert!(token.chars().all(|ch| ch.is_ascii_hexdigit()));
+    }
 }
