@@ -1,0 +1,22 @@
+{
+  "milestone": "misc-cleanup-1",
+  "round": 1,
+  "status": "pass",
+  "assertionsSummary": {
+    "total": 0,
+    "passed": 0,
+    "failed": 0,
+    "blocked": 0
+  },
+  "passedAssertions": [],
+  "failedAssertions": [],
+  "blockedAssertions": [],
+  "appliedUpdates": [
+    {
+      "target": "user-testing.md",
+      "description": "Documented that misc-cleanup-1 has no fulfilled validation-contract assertions, so no user-flow subagents or extra setup are required for this round.",
+      "source": "setup"
+    }
+  ],
+  "previousRound": null
+}

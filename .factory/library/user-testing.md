@@ -20,6 +20,12 @@
 - Repo-local `.factory/init.sh` is still absent in this workspace.
 - No long-running services are required for validation; allowed port usage remains `1420` only.
 
+## Misc Cleanup 1 User Testing Notes
+
+- Milestone: `misc-cleanup-1`
+- The only completed implementation feature in this milestone, `misc-scrutiny-fixes-1`, has an empty `fulfills` array, so this round has no validation-contract assertions to test through a user-facing flow.
+- No extra services, seed data, or browser/TUI surfaces are required beyond the existing repo-cli-validation guidance.
+
 ## Setup
 
 - Working tree should stay on `D:\TauriCode\clawKeeper`.
