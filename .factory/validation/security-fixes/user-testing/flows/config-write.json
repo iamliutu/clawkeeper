@@ -1,0 +1,74 @@
+{
+  "groupId": "config-write",
+  "surface": "repo-cli-validation",
+  "status": "pass",
+  "assertions": [
+    {
+      "id": "VAL-SEC-009",
+      "status": "pass",
+      "evidence": [
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:13 defines OPENCLAW_CONFIG_WRITE_LOCK as LazyLock<Mutex<()>>.",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:131-134 returns the config-write Mutex guard via lock_openclaw_config_write().",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:199-214 wraps read-modify-write in mutate_openclaw_config_at_path() and acquires the lock before reading and writing.",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:238-239, 307-313, 349-350, and 369-374 show update_gateway_config_at_path, update_agent_identity_at_path, update_agent_model_at_path, and set_agent_channels_at_path all flow through mutate_openclaw_config_at_path().",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:302-304 shows write_openclaw_config_at_path() also acquires the same lock before writing."
+      ]
+    },
+    {
+      "id": "VAL-SEC-010",
+      "status": "pass",
+      "evidence": [
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:159-166 builds a temp path in the same parent directory as openclaw.json via parent.join(format!(\".{file_name}.tmp-...\")).",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:169-193 writes serialized JSON to the temp file, syncs it, renames it over the destination, and removes the temp file if any write/rename step fails.",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:214 and 304 route config persistence through write_openclaw_config_atomically()."
+      ]
+    },
+    {
+      "id": "VAL-SEC-011",
+      "status": "pass",
+      "evidence": [
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:1406-1486 defines test_concurrent_config_writes_preserve_both_changes(), which concurrently updates /gateway/bind and /agents/list/0/model/primary and then asserts both changes remain in the final config.",
+        "C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/config-write/cargo-test-concurrent-config-write.txt records cargo test concurrent_config_writes_preserve_both_changes -- --nocapture exiting 0 with the targeted test passing."
+      ]
+    },
+    {
+      "id": "VAL-SEC-018",
+      "status": "pass",
+      "evidence": [
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:946-948, 1037-1039, 1276-1278, 1282-1284, and 1305-1307 show the modified #[tauri::command] write paths use ? and helper calls only; no unwrap() or expect() appears in those command bodies.",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:1378-1592 contains the remaining expect() matches, all inside #[cfg(test)] unit tests rather than the modified command functions."
+      ]
+    }
+  ],
+  "commandsRun": [
+    {
+      "command": "Set-Location \"D:\\TauriCode\\clawKeeper\\src-tauri\"; cargo check",
+      "exitCode": 0,
+      "observation": "Succeeded. Rust backend compiles; only the pre-existing dead_code warning for openclaw_dir in src/commands/mod.rs appeared. Evidence log: C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/config-write/cargo-check.txt"
+    },
+    {
+      "command": "Set-Location \"D:\\TauriCode\\clawKeeper\\src-tauri\"; cargo test test_concurrent_config_writes_preserve_both_changes -- --exact",
+      "exitCode": 0,
+      "observation": "Command completed but matched 0 tests under Cargo's filter rules, so it was not used as the validator result."
+    },
+    {
+      "command": "Set-Location \"D:\\TauriCode\\clawKeeper\\src-tauri\"; cargo test concurrent_config_writes_preserve_both_changes -- --nocapture",
+      "exitCode": 0,
+      "observation": "Succeeded. commands::gateway::tests::test_concurrent_config_writes_preserve_both_changes passed (1 passed, 0 failed, 9 filtered out). Evidence log: C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/config-write/cargo-test-concurrent-config-write.txt"
+    }
+  ],
+  "frictions": [
+    {
+      "description": "The initial exact-name cargo test filter matched 0 tests even though the target test exists in commands::gateway::tests.",
+      "resolved": true,
+      "resolution": "Reran cargo test with the stable substring filter concurrent_config_writes_preserve_both_changes and confirmed the targeted test passed."
+    }
+  ],
+  "blockers": [],
+  "toolsUsed": [
+    "Execute",
+    "Read",
+    "Grep",
+    "Glob"
+  ]
+}

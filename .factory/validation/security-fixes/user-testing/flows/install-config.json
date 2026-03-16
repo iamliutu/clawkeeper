@@ -1,0 +1,109 @@
+{
+  "groupId": "install-config",
+  "surface": "repo-cli-validation",
+  "status": "pass",
+  "assertions": [
+    {
+      "id": "VAL-SEC-004",
+      "status": "pass",
+      "evidence": [
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\security-fixes\\install-config\\code-inspection.txt",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs (grep pattern git\\s+config\\s+--global -> no matches)",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:69-77",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:301-326"
+      ],
+      "reason": "install.rs 中未发现任何 git config --global 调用，安装流程改为在子进程级别注入 GitHub 代理重写环境变量。"
+    },
+    {
+      "id": "VAL-SEC-005",
+      "status": "pass",
+      "evidence": [
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\security-fixes\\install-config\\code-inspection.txt",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs (grep pattern std::env::set_var -> no matches)",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:69-77",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:80-88",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:150-165"
+      ],
+      "reason": "GitHub 代理兼容逻辑只通过 Command::env()/tokio::process::Command::env() 为子进程设置 GIT_CONFIG_* 变量，没有使用全局环境变量修改。"
+    },
+    {
+      "id": "VAL-SEC-006",
+      "status": "pass",
+      "evidence": [
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\security-fixes\\install-config\\code-inspection.txt",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs (grep pattern npm\\s+config\\s+set\\s+registry -> no matches)",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:244-248",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:150-165"
+      ],
+      "reason": "set_npm_registry 只校验并保存镜像地址，npm 命令执行路径没有 npm config set registry。"
+    },
+    {
+      "id": "VAL-SEC-007",
+      "status": "pass",
+      "evidence": [
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\security-fixes\\install-config\\code-inspection.txt",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:65-66",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:150-165",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:284-285",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:326",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:504"
+      ],
+      "reason": "registry_arg() 统一生成 --registry=<url>，并被 fetch/install/uninstall 的 npm 命令路径复用。"
+    },
+    {
+      "id": "VAL-SEC-008",
+      "status": "pass",
+      "evidence": [
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\security-fixes\\install-config\\code-inspection.txt",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:51-61",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\install.rs:244-245"
+      ],
+      "reason": "镜像地址先经 Url::parse 校验，再限制 scheme 只能为 http/https，随后才写入 registry store 并传给 npm。"
+    },
+    {
+      "id": "VAL-SEC-017",
+      "status": "pass",
+      "evidence": [
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\security-fixes\\install-config\\pnpm-build.txt",
+        "D:\\TauriCode\\clawKeeper\\src\\lib\\api.ts:61-68",
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\dashboard.ts:590",
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\dashboard.ts:635-658",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\lib.rs:22-27"
+      ],
+      "reason": "pnpm build 成功，且前端 invoke 调用与 Tauri 注册命令名称/参数保持一致。"
+    },
+    {
+      "id": "VAL-CROSS-001",
+      "status": "pass",
+      "evidence": [
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\security-fixes\\install-config\\pnpm-build.txt",
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\security-fixes\\install-config\\cargo-check.txt",
+        "D:\\TauriCode\\clawKeeper\\src\\lib\\api.ts:61-68",
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\dashboard.ts:590",
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\dashboard.ts:658",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\lib.rs:22-27"
+      ],
+      "reason": "安全修复后的安装/镜像命令接口仍可被前端正常调用，前端构建与 Rust 后端检查均通过。"
+    }
+  ],
+  "commandsRun": [
+    {
+      "command": "Set-Location \"D:\\TauriCode\\clawKeeper\\src-tauri\"; cargo check",
+      "exitCode": 0,
+      "observation": "Rust 后端检查通过；仅出现 mission guidance 中注明的既有 dead_code warning。"
+    },
+    {
+      "command": "Set-Location \"D:\\TauriCode\\clawKeeper\"; pnpm build",
+      "exitCode": 0,
+      "observation": "TypeScript 编译与 Vite 生产构建均成功完成。"
+    }
+  ],
+  "frictions": [],
+  "blockers": [],
+  "toolsUsed": [
+    "Execute",
+    "Read",
+    "Grep",
+    "Glob"
+  ]
+}

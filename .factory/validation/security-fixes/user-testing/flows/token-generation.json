@@ -1,0 +1,48 @@
+{
+  "groupId": "token-generation",
+  "surface": "repo-cli-validation",
+  "status": "pass",
+  "assertions": [
+    {
+      "id": "VAL-SEC-001",
+      "status": "pass",
+      "evidence": [
+        "security-fixes/token-generation/source-inspection.txt",
+        "security-fixes/token-generation/cargo-test.txt"
+      ],
+      "reason": "`src-tauri/src/commands/gateway.rs:16-27` uses `rand::rngs::OsRng` to fill a 32-byte buffer and hex-encode it to a 64-character token; `cargo test` passed token tests for length, uniqueness, and hex format. `DefaultHasher` and `SystemTime` are absent from `gateway.rs`, and `process::id` only appears at lines 166 and 1375 outside the token generation path."
+    },
+    {
+      "id": "VAL-SEC-002",
+      "status": "pass",
+      "evidence": [
+        "security-fixes/token-generation/source-inspection.txt",
+        "security-fixes/token-generation/cargo-check.txt"
+      ],
+      "reason": "`src-tauri/Cargo.toml:23` declares `rand = \"0.8\"`, and `cargo check` completed successfully with exit code 0. The only output was the pre-existing `openclaw_dir` dead-code warning documented in mission guidance."
+    },
+    {
+      "id": "VAL-SEC-003",
+      "status": "pass",
+      "evidence": [
+        "security-fixes/token-generation/source-inspection.txt"
+      ],
+      "reason": "The generated token is created at `src-tauri/src/commands/gateway.rs:224-231` and written into the initial config, and grep found no `(println!|eprintln!|dbg!)` calls that log `token` in `gateway.rs`. Existing logging statements at lines 519, 528, 537, 544, and 800 only report process-detection state or PID values."
+    }
+  ],
+  "commandsRun": [
+    {
+      "command": "$evidenceDir = \"C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\security-fixes\\token-generation\"; New-Item -ItemType Directory -Path $evidenceDir -Force | Out-Null; Set-Location \"D:\\TauriCode\\clawKeeper\\src-tauri\"; $output = & cargo check 2>&1; $exitCode = $LASTEXITCODE; $output | Set-Content -Encoding utf8 (Join-Path $evidenceDir \"cargo-check.txt\"); $output; exit $exitCode",
+      "exitCode": 0,
+      "observation": "`cargo check` succeeded. Output contained the known pre-existing warning `function openclaw_dir is never used`; because PowerShell wraps stderr, the evidence log also includes a benign `System.Management.Automation.RemoteException` line. The log was saved to `security-fixes/token-generation/cargo-check.txt`."
+    },
+    {
+      "command": "$evidenceDir = \"C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\security-fixes\\token-generation\"; New-Item -ItemType Directory -Path $evidenceDir -Force | Out-Null; Set-Location \"D:\\TauriCode\\clawKeeper\\src-tauri\"; $output = & cargo test 2>&1; $exitCode = $LASTEXITCODE; $output | Set-Content -Encoding utf8 (Join-Path $evidenceDir \"cargo-test.txt\"); $output; exit $exitCode",
+      "exitCode": 0,
+      "observation": "`cargo test` succeeded. The suite reported 10 passing tests, including `test_generate_token_length`, `test_generate_token_uniqueness`, and `test_generate_token_hex_format`; because PowerShell wraps stderr, the evidence log also includes a benign `System.Management.Automation.RemoteException` line alongside the known pre-existing warning. The log was saved to `security-fixes/token-generation/cargo-test.txt`."
+    }
+  ],
+  "frictions": [],
+  "blockers": [],
+  "toolsUsed": ["Execute", "Read", "Grep", "Glob"]
+}

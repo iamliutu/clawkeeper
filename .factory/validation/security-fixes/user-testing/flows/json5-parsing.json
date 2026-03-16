@@ -1,0 +1,87 @@
+{
+  "groupId": "json5-parsing",
+  "surface": "repo-cli-validation",
+  "status": "pass",
+  "assertions": [
+    {
+      "id": "VAL-SEC-012",
+      "status": "pass",
+      "evidence": [
+        "D:/TauriCode/clawKeeper/src-tauri/Cargo.toml:18-19 includes serde_json = \"1\" and json5 = \"0.4\".",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:113-118 and 121-122 define the openclaw.json parsing helpers with BOM stripping plus json5::from_str().",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:137-151, 952-954, and 1288-1291 route config reads through those JSON5 helpers rather than serde_json::from_str().",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs still uses serde_json::from_str() only for non-openclaw JSON surfaces (npm output, pairing files, CLI JSON output, package.json inspection) at lines 81, 434, 968, 982, 1018, 1149, 1167, and 1327.",
+        "C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/inspection-notes.txt"
+      ]
+    },
+    {
+      "id": "VAL-SEC-013",
+      "status": "pass",
+      "evidence": [
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:1490-1559 contains tests covering JSON5 comments, trailing commas, unquoted keys, and standard JSON parsing.",
+        "C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/cargo-test.txt records cargo test exit code 0 with test_read_openclaw_config_value_supports_json5_comments, test_read_openclaw_config_value_supports_trailing_commas, test_read_openclaw_config_value_supports_unquoted_keys, and test_read_openclaw_config_value_supports_standard_json all passing."
+      ]
+    },
+    {
+      "id": "VAL-SEC-014",
+      "status": "pass",
+      "evidence": [
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:169-193 serializes openclaw.json writes with serde_json::to_string_pretty(), then writes the result to a temp file and renames it into place.",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:214 and 304 route config persistence through write_openclaw_config_atomically(), so config output stays standard JSON rather than JSON5.",
+        "C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/inspection-notes.txt"
+      ]
+    },
+    {
+      "id": "VAL-SEC-015",
+      "status": "pass",
+      "evidence": [
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:113-118 strips a UTF-8 BOM before json5::from_str(), enabling BOM-prefixed config parsing.",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:1568-1579 defines test_read_openclaw_config_value_supports_bom_with_json5().",
+        "C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/cargo-test.txt records that BOM + JSON5 test passing under cargo test."
+      ]
+    },
+    {
+      "id": "VAL-SEC-016",
+      "status": "pass",
+      "evidence": [
+        "C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/cargo-check.txt records cargo check exit code 0.",
+        "C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/cargo-test.txt records cargo test exit code 0 with 10 tests passed and 0 failed."
+      ]
+    },
+    {
+      "id": "VAL-CROSS-002",
+      "status": "pass",
+      "evidence": [
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:199-214 shows mutate_openclaw_config_at_path() acquires the config Mutex, reads via the JSON5-capable helpers, applies the mutation, and writes back through write_openclaw_config_atomically().",
+        "D:/TauriCode/clawKeeper/src-tauri/src/commands/gateway.rs:1401-1486 and 1490-1579 provide passing tests for the atomic/mutex write path and the JSON5/BOM read path respectively.",
+        "C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/cargo-test.txt",
+        "C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/inspection-notes.txt"
+      ]
+    }
+  ],
+  "commandsRun": [
+    {
+      "command": "Set-Location \"D:\\TauriCode\\clawKeeper\\src-tauri\"; cargo check",
+      "exitCode": 0,
+      "observation": "Succeeded. Rust backend compiled cleanly aside from the pre-existing dead_code warning for openclaw_dir in src/commands/mod.rs. Evidence log: C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/cargo-check.txt"
+    },
+    {
+      "command": "Set-Location \"D:\\TauriCode\\clawKeeper\\src-tauri\"; cargo test",
+      "exitCode": 0,
+      "observation": "Succeeded. All 10 Rust tests passed, including the JSON5 comment/trailing comma/unquoted key/standard JSON/BOM cases and the concurrent config write preservation test. Evidence log: C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/cargo-test.txt"
+    },
+    {
+      "command": "Set-Location \"D:\\TauriCode\\clawKeeper\"; pnpm build",
+      "exitCode": 0,
+      "observation": "Succeeded. Frontend TypeScript + Vite build completed without errors. Evidence log: C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df/evidence/security-fixes/json5-parsing/pnpm-build.txt"
+    }
+  ],
+  "frictions": [],
+  "blockers": [],
+  "toolsUsed": [
+    "Execute",
+    "Read",
+    "Grep",
+    "Glob"
+  ]
+}

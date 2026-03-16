@@ -1,0 +1,48 @@
+{
+  "milestone": "security-fixes",
+  "round": 1,
+  "status": "pass",
+  "assertionsSummary": {
+    "total": 20,
+    "passed": 20,
+    "failed": 0,
+    "blocked": 0
+  },
+  "passedAssertions": [
+    "VAL-SEC-001",
+    "VAL-SEC-002",
+    "VAL-SEC-003",
+    "VAL-SEC-004",
+    "VAL-SEC-005",
+    "VAL-SEC-006",
+    "VAL-SEC-007",
+    "VAL-SEC-008",
+    "VAL-SEC-009",
+    "VAL-SEC-010",
+    "VAL-SEC-011",
+    "VAL-SEC-012",
+    "VAL-SEC-013",
+    "VAL-SEC-014",
+    "VAL-SEC-015",
+    "VAL-SEC-016",
+    "VAL-SEC-017",
+    "VAL-SEC-018",
+    "VAL-CROSS-001",
+    "VAL-CROSS-002"
+  ],
+  "failedAssertions": [],
+  "blockedAssertions": [],
+  "appliedUpdates": [
+    {
+      "target": "user-testing.md",
+      "description": "Created repo-local user testing guidance for the repo-cli-validation surface, including setup notes, concurrency limit 1, and isolation rules for security-fixes validation.",
+      "source": "setup"
+    },
+    {
+      "target": "user-testing.md",
+      "description": "Documented PowerShell stderr wrapper behavior and recommended Cargo substring filtering after targeted Rust-test validation friction.",
+      "source": "flow-report"
+    }
+  ],
+  "previousRound": null
+}
