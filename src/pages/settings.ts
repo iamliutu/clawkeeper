@@ -1,5 +1,5 @@
 import { api, gwApi, type OpenClawStatus, type GatewayInfo, type InstallProgress } from "../lib/api";
-import { renderDropdown, onDropdownChange, setDropdownValue, getDropdownValue } from "../lib/dropdown";
+import { renderDropdown, onDropdownChange, getDropdownValue } from "../lib/dropdown";
 import { showConfirm, showAlert } from "../lib/confirm";
 import { renderModelsSection, cleanupModels } from "./models";
 import { loadProfile } from "../lib/connection-profile";
@@ -551,15 +551,10 @@ function bindEvents(page: HTMLElement) {
     const hint = page.querySelector("#gw-mode-hint") as HTMLElement;
     pending.gateway.mode = mode;
     if (mode === "local") {
-      pending.gateway.bind = "loopback";
       remotePanel.style.display = "none";
       updateGatewayAuthUi(page, pending.gateway["auth.mode"] || gwInfo.auth_mode || "token", false);
       hint.textContent = "仅本机可访问 Gateway，飞书/钉钉/企微/QQ等渠道不受影响";
     } else {
-      if (!pending.gateway.bind || pending.gateway.bind === "loopback") {
-        pending.gateway.bind = gwInfo.bind !== "loopback" ? gwInfo.bind : "lan";
-        setDropdownValue("gw-bind-select", pending.gateway.bind);
-      }
       remotePanel.style.display = "block";
       const authMode = pending.gateway["auth.mode"] || gwInfo.auth_mode || "token";
       updateGatewayAuthUi(page, authMode, true);
