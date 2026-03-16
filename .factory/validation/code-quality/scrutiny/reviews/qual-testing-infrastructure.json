@@ -1,0 +1,31 @@
+{
+  "featureId": "qual-testing-infrastructure",
+  "reviewedAt": "2026-03-16T20:08:31.4465067+08:00",
+  "commitId": "eabc8bd8a6543b8e2b585141e4b49ff4075ee070",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass. Commit `eabc8bd8a6543b8e2b585141e4b49ff4075ee070` fully implements the requested frontend tooling infrastructure for D-015. `package.json:10-11` adds the `test`/`lint` scripts and `package.json:28-30,34` adds the Vitest/ESLint devDependencies. `vitest.config.ts:1-6` provides a working Vitest config, `src/lib/__tests__/utils.test.ts:1-12` adds two `escapeHtml` sample cases against `src/lib/utils.ts:1`, and `eslint.config.mjs:1-20` adds flat-config TypeScript linting for `src/**/*.ts`. The new `.factory/services.yaml:3-7` exposes reusable `build`, `test`, `lint`, and `rust-check` commands. The reviewed transcript skeleton and handoff record successful `pnpm test -- --run`, `pnpm lint`, `pnpm build`, and `cargo check` executions plus a clean post-commit tree, so the feature satisfies the described D-015 / VAL-QUAL-006 / VAL-QUAL-007 / VAL-QUAL-008 expectations. I found no feature-specific defects in the committed implementation.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "skills",
+      "observation": "Mission metadata assigns `ts-worker` to this feature, but that skill is not available in shared state, so the worker could not follow the intended skill-specific procedure.",
+      "evidence": "`C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\features.json:651-654` assigns `skillName: \"ts-worker\"`; a review-time glob for `C:\\Users\\17053\\.factory\\**\\ts-worker\\SKILL.md` returned no matches; and the handoff `skillFeedback.deviations[1]` says invoking `ts-worker` returned `Skill \"ts-worker\" not found`."
+    },
+    {
+      "area": "services",
+      "observation": "The worker bootstrap expected a repo-local `.factory/services.yaml` before this feature existed, so baseline validation had to deviate until the worker created the manifest as part of the implementation.",
+      "evidence": "The transcript skeleton for session `76a5dd6a-60cf-499e-ac0e-5f00006fd0fa` shows an initial `Read D:\\TauriCode\\clawKeeper\\.factory\\services.yaml`, followed by a `Glob **/services.yaml` result of `No matching files found`; the handoff at lines 67-68 states the manifest was missing at startup and only created during implementation."
+    },
+    {
+      "area": "knowledge",
+      "observation": "The shared library notes are now stale: they still say no `.factory/services.yaml` exists and that `package.json` lacks `test`/`lint`, even though this feature added both. Future validators could be misled unless the shared note is refreshed.",
+      "evidence": "`D:\\TauriCode\\clawKeeper\\.factory\\library\\user-testing.md:14-15` says no `.factory/services.yaml` is present and `package.json` only exposes `build`; after this feature, `.factory/services.yaml:3-7` defines `build/test/lint/rust-check` and `package.json:10-11` contains `test` and `lint` scripts."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed the mission artifacts, transcript skeleton, handoff, commit diff, and current tooling files for `qual-testing-infrastructure`. The implementation matches the requested Vitest/ESLint infrastructure work and passes code review; only shared-state gaps remain around the missing registered `ts-worker` skill, the bootstrap's dependence on a manifest that this feature had to create, and stale library notes that still describe the pre-tooling state."
+}

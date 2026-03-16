@@ -1,0 +1,33 @@
+{
+  "featureId": "qual-module-var-reset-and-cleanup",
+  "reviewedAt": "2026-03-16T20:09:56.5864908+08:00",
+  "commitId": "51404cf2527bab794d80143dc9d345814cb5b24b",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass with one non-blocking rerender-state gap. Commit `51404cf2527bab794d80143dc9d345814cb5b24b` removes the requested page debug logging, adds the specified render-time resets in `src/pages/dashboard.ts:1110-1129`, `src/pages/agents.ts:535-543`, and `src/pages/settings.ts:1204-1212`, and replaces the direct platform reads in `src/lib/gateway-ws.ts:25-30,370-377,396-399` with a helper that prefers `userAgentData.platform` and only falls back to a reflective read of the legacy platform property. Current grep results also show no remaining `console.log`/`console.warn` in `src/pages/`, and only catch-block `console.error` calls remain in `dashboard.ts` and `models.ts`, matching the D-013 scope. The reviewed handoff records a successful `pnpm build`, so VAL-QUAL-004 and VAL-QUAL-005 are satisfied. I found one non-blocking gap in the broader D-012 rerender-reset cleanup: two other mutable dashboard cache fields still survive rerenders because they are never reset and are only conditionally refreshed from global state.",
+    "issues": [
+      {
+        "file": "src/pages/dashboard.ts",
+        "line": 1110,
+        "severity": "non_blocking",
+        "description": "The new render reset block clears many module-scoped dashboard fields, but it still leaves `gatewayToken` and `modelConfigured` untouched. Because `syncFromGlobal()` only overwrites them when `s.gwInfo.token` or a non-empty `s.config` is present (`src/pages/dashboard.ts:1035,1039-1043`), a cached module rerender can still reuse stale token/model-warning state from a prior visit. That means the D-012 cleanup is improved but not fully exhaustive for dashboard-local cached state."
+      }
+    ]
+  },
+  "sharedStateObservations": [
+    {
+      "area": "skills",
+      "observation": "Mission metadata still assigns this feature to `ts-worker`, but that skill is not available in the workspace, so the worker could not follow the intended skill-specific procedure.",
+      "evidence": "`C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\features.json:617-619` assigns `skillName: \"ts-worker\"`; the handoff `skillFeedback.deviations[1]` says invoking `ts-worker` was impossible because no invokable skill entry existed; and reading `D:\\TauriCode\\clawKeeper\\.factory\\skills\\ts-worker\\SKILL.md` during review returned ENOENT."
+    },
+    {
+      "area": "knowledge",
+      "observation": "The shared user-testing note is stale: it still says the repo has no `.factory/services.yaml` and no `test`/`lint` scripts, even though the current workspace now has both. Future validators could be misled if they rely on the note instead of the actual repo state.",
+      "evidence": "`D:\\TauriCode\\clawKeeper\\.factory\\library\\user-testing.md:14-15` says no `.factory/services.yaml` is present and `package.json` only exposes `build`; however `.factory/services.yaml:4-7` now defines `build/test/lint/rust-check`, and `package.json:10-11` contains `test` and `lint` scripts."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed the mission artifacts, transcript skeleton, handoff, commit diff, and current source for `qual-module-var-reset-and-cleanup`. The feature satisfies the requested log cleanup, render-time reset additions, and platform helper migration, with one non-blocking note that dashboard still leaves two mutable cached fields outside the new rerender reset block."
+}

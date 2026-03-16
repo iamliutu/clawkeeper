@@ -1,0 +1,33 @@
+{
+  "featureId": "qual-extract-transition-logic",
+  "reviewedAt": "2026-03-16T20:09:00.8281401+08:00",
+  "commitId": "62a9a428a768a8b48d52309dfc43eaa594bb7db1",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass with one non-blocking reuse concern. Commit `62a9a428a768a8b48d52309dfc43eaa594bb7db1` adds `src/lib/transition.ts` with the requested shared transition exports (`TransitionPhase`, `TRANSITION_TIMEOUT`, `TRANSITION_POLL_INTERVAL`, `enterTransition`, `checkTransitionDone`, and `resetTransition`) and refactors `src/pages/dashboard.ts` to import and use the shared helpers instead of keeping inline transition code (`src/pages/dashboard.ts:7-14`, `src/pages/dashboard.ts:791-817`, `src/pages/dashboard.ts:1058-1075`). A grep over `src/pages/dashboard.ts` found no remaining local `TransitionPhase`, `enterTransition`, `checkTransitionDone`, or `reconnectGatewayWs` definitions, so the implementation satisfies the feature description and VAL-QUAL-002. The worker handoff also records a successful `pnpm build`, matching the expected validation for this refactor.",
+    "issues": [
+      {
+        "file": "src/lib/transition.ts",
+        "line": 65,
+        "severity": "non_blocking",
+        "description": "`TransitionCheckOptions.onReconnect` is typed as `() => void | Promise<void>` (`src/lib/transition.ts:15`), but `checkTransitionDone()` drops the returned promise via `void options.onReconnect?.()` inside a synchronous try/catch (`src/lib/transition.ts:63-67`). A future consumer that passes an async callback which rejects will surface an unhandled rejection. Either await/catch the promise or narrow the callback type to a synchronous function."
+      }
+    ]
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "When this feature ran, the mission bootstrap expected repo-local service-manifest startup files that were not yet provisioned, so the worker had to bypass the normal base-skill flow and fall back to the mission AGENTS validation command.",
+      "evidence": "The handoff `skillFeedback.deviations[0]` says the repo-level `.factory/services.yaml` and `.factory/init.sh` referenced by the base skill were unavailable during this worker run, and the transcript skeleton shows reads against those paths before the fallback to `pnpm build`."
+    },
+    {
+      "area": "skills",
+      "observation": "Mission metadata assigns this feature to `ts-worker`, but that skill was unavailable in the workspace, so the worker could not follow the intended skill-specific procedure.",
+      "evidence": "`C:\Users\17053\.factory\missions\277fe2ac-a34f-4390-a5d5-fca0681f79df\features.json:590` sets `skillName` to `ts-worker`; the transcript skeleton records `Error: Skill \"ts-worker\" not found`; and reading `D:\TauriCode\clawKeeper\.factory\skills\ts-worker\SKILL.md` during review returned ENOENT."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed the mission record, worker transcript skeleton, handoff, commit diff, and current source for `qual-extract-transition-logic`. The feature satisfies VAL-QUAL-002 and successfully extracts the dashboard transition helpers into `src/lib/transition.ts`; I noted one non-blocking API robustness issue in the new reusable helper plus shared-state gaps around the missing bootstrap manifest and unavailable assigned skill during the worker run."
+}
