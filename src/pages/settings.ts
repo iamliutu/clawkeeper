@@ -114,6 +114,22 @@ const CHANNEL_TYPES: ChannelTypeDef[] = [
 
 ];
 
+const GATEWAY_BIND_OPTIONS = [
+  { value: "loopback", label: "本机回环" },
+  { value: "lan", label: "局域网" },
+  { value: "0.0.0.0", label: "全网监听" },
+  { value: "auto", label: "自动" },
+  { value: "tailnet", label: "Tailscale 网络" },
+  { value: "custom", label: "自定义" },
+];
+
+const GATEWAY_AUTH_OPTIONS = [
+  { value: "token", label: "访问令牌" },
+  { value: "password", label: "密码认证" },
+  { value: "none", label: "无认证" },
+  { value: "trusted-proxy", label: "受信代理" },
+];
+
 let channelsConfig: Record<string, ChannelConfig> = {};
 let pluginStatus: Record<string, boolean> = {};
 let unlistenPluginInstall: (() => void) | null = null;
@@ -246,9 +262,26 @@ function injectModelsGwTag(container: HTMLElement) {
   }
 }
 
+function updateGatewayAuthUi(page: HTMLElement, authMode: string, isRemote: boolean) {
+  const tokenMainRow = page.querySelector("#token-main-row") as HTMLElement | null;
+  const passwordRow = page.querySelector("#auth-password-row") as HTMLElement | null;
+  const noneWarning = page.querySelector("#auth-none-warning") as HTMLElement | null;
+
+  if (tokenMainRow) {
+    tokenMainRow.style.display = !isRemote || authMode === "token" ? "flex" : "none";
+  }
+  if (passwordRow) {
+    passwordRow.style.display = isRemote && authMode === "password" ? "flex" : "none";
+  }
+  if (noneWarning) {
+    noneWarning.style.display = isRemote && authMode === "none" ? "block" : "none";
+  }
+}
+
 function buildPage(): HTMLElement {
   const _gwDis = !gwApi.isConnected;
   const _remote = isRemoteConnection();
+  const currentAuthMode = gwInfo.auth_mode || "token";
   const gwDisStyle = _gwDis ? 'style="opacity:0.45;pointer-events:none;"' : "";
   const gwDisTag = _gwDis ? '<span style="font-size:11px;padding:1px 8px;border-radius:4px;background:rgba(255,200,0,0.12);color:var(--yellow);">OpenClaw 未连接</span>' : "";
   const localDisStyle = _remote ? 'style="opacity:0.45;pointer-events:none;"' : "";
@@ -334,7 +367,7 @@ function buildPage(): HTMLElement {
             ], selected: isRemoteMode() ? "remote" : "local" })}
           </div>
         </div>
-        <div class="setting-row" id="token-main-row" style="display:${!isRemoteMode() || gwInfo.auth_mode === "token" ? "flex" : "none"};">
+        <div class="setting-row" id="token-main-row" style="display:${!isRemoteMode() || currentAuthMode === "token" ? "flex" : "none"};">
           <div class="setting-label">访问密钥 (Token)<span>浏览器访问 Gateway 时需在 URL 中携带此 Token</span></div>
           <div class="setting-value">
             <code style="background:var(--code-bg);padding:2px 8px;border-radius:4px;display:inline-block;max-width:180px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;vertical-align:middle;" id="gw-token-main">${maskToken(gwInfo.token)}</code>
@@ -350,21 +383,21 @@ function buildPage(): HTMLElement {
         <div class="setting-row">
           <div class="setting-label">网络范围<span>控制哪些网络中的设备可以连接 Gateway</span></div>
           <div class="setting-value">
-            ${renderDropdown({ id: "gw-bind-select", className: "cdd-sm", options: [
-              { value: "lan", label: "仅局域网 — 内网的设备" }, { value: "0.0.0.0", label: "全互联网 — 任何网络均可访问" }
-            ], selected: gwInfo.bind })}
+            ${renderDropdown({ id: "gw-bind-select", className: "cdd-sm", options: GATEWAY_BIND_OPTIONS, selected: gwInfo.bind })}
           </div>
         </div>
         <div class="setting-row">
-          <div class="setting-label">认证方式<span>远程访问必须启用认证</span></div>
+          <div class="setting-label">认证方式<span>请选择 Gateway 的认证方式，无认证仅建议用于本机回环</span></div>
           <div class="setting-value">
-            ${renderDropdown({ id: "gw-auth-select", className: "cdd-sm", options: [
-              { value: "token", label: "Token 密钥" }, { value: "password", label: "密码认证" }
-            ], selected: gwInfo.auth_mode })}
+            ${renderDropdown({ id: "gw-auth-select", className: "cdd-sm", options: GATEWAY_AUTH_OPTIONS, selected: currentAuthMode })}
           </div>
         </div>
 
-        <div class="setting-row" id="auth-password-row" style="display:${gwInfo.auth_mode === "password" ? "flex" : "none"};">
+        <div id="auth-none-warning" style="display:${isRemoteMode() && currentAuthMode === "none" ? "block" : "none"};margin:0 0 12px;padding:12px 14px;background:rgba(255,200,0,0.12);border:1px solid rgba(255,100,100,0.35);border-radius:8px;color:var(--yellow);font-size:13px;line-height:1.6;">
+          <strong style="color:#ffd27a;">警告：</strong>无认证模式下任何人都可以访问您的 Gateway，仅建议在本地回环模式下使用。
+        </div>
+
+        <div class="setting-row" id="auth-password-row" style="display:${currentAuthMode === "password" ? "flex" : "none"};">
           <div class="setting-label">访问密码<span>客户端连接时需输入此密码</span></div>
           <div class="setting-value" id="pw-display">
             <code style="background:var(--code-bg);padding:2px 8px;border-radius:4px;" id="gw-password">••••••</code>
@@ -517,11 +550,10 @@ function bindEvents(page: HTMLElement) {
     const remotePanel = page.querySelector("#remote-settings") as HTMLElement;
     const hint = page.querySelector("#gw-mode-hint") as HTMLElement;
     pending.gateway.mode = mode;
-    const tokenMainRow = page.querySelector("#token-main-row") as HTMLElement;
     if (mode === "local") {
       pending.gateway.bind = "loopback";
       remotePanel.style.display = "none";
-      tokenMainRow.style.display = "flex";
+      updateGatewayAuthUi(page, pending.gateway["auth.mode"] || gwInfo.auth_mode || "token", false);
       hint.textContent = "仅本机可访问 Gateway，飞书/钉钉/企微/QQ等渠道不受影响";
     } else {
       if (!pending.gateway.bind || pending.gateway.bind === "loopback") {
@@ -530,7 +562,7 @@ function bindEvents(page: HTMLElement) {
       }
       remotePanel.style.display = "block";
       const authMode = pending.gateway["auth.mode"] || gwInfo.auth_mode || "token";
-      tokenMainRow.style.display = authMode === "token" ? "flex" : "none";
+      updateGatewayAuthUi(page, authMode, true);
       hint.textContent = "允许其他设备通过网络连接 Gateway（WebUI、IDE 等）";
     }
     markDirty();
@@ -543,8 +575,7 @@ function bindEvents(page: HTMLElement) {
   });
   onDropdownChange("gw-auth-select", (val) => {
     pending.gateway["auth.mode"] = val;
-    (page.querySelector("#token-main-row") as HTMLElement).style.display = val === "token" ? "flex" : "none";
-    (page.querySelector("#auth-password-row") as HTMLElement).style.display = val === "password" ? "flex" : "none";
+    updateGatewayAuthUi(page, val, pending.gateway.mode ? pending.gateway.mode === "remote" : isRemoteMode());
     markDirty();
   });
 

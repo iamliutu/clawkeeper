@@ -276,14 +276,21 @@ fn update_gateway_config_at_path(path: &Path, key: String, value: String) -> Res
                 gw.insert("mode".to_string(), serde_json::json!(value));
             }
             "bind" => {
-                if !["loopback", "0.0.0.0", "lan"].contains(&value.as_str()) {
-                    return Err("绑定地址只能是 loopback、0.0.0.0 或 lan".to_string());
+                if !["loopback", "0.0.0.0", "lan", "auto", "tailnet", "custom"]
+                    .contains(&value.as_str())
+                {
+                    return Err(
+                        "绑定地址只能是 loopback、lan、0.0.0.0、auto、tailnet 或 custom"
+                            .to_string(),
+                    );
                 }
                 gw.insert("bind".to_string(), serde_json::json!(value));
             }
             "auth.mode" => {
-                if value != "token" && value != "password" {
-                    return Err("认证方式只能是 token 或 password".to_string());
+                if !["token", "password", "none", "trusted-proxy"].contains(&value.as_str()) {
+                    return Err(
+                        "认证方式只能是 token、password、none 或 trusted-proxy".to_string(),
+                    );
                 }
                 let auth = gw
                     .entry("auth")
