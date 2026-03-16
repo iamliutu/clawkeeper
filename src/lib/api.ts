@@ -281,9 +281,9 @@ export const gwApi = {
     _gwClient?.enterFastReconnect();
   },
 
-  async request<T = unknown>(method: string, params?: unknown): Promise<T> {
+  async request<T = unknown>(method: string, params?: unknown, timeoutMs?: number): Promise<T> {
     if (!_gwClient) throw new Error("gateway not connected");
-    return _gwClient.request<T>(method, params);
+    return _gwClient.request<T>(method, params, timeoutMs);
   },
 
   // Typed RPC helpers
@@ -340,6 +340,6 @@ export const gwApi = {
   usageCost: () => gwApi.request("usage.cost", {}),
 
   // --- System ---
-  health: () => gwApi.request("health", {}),
+  health: (timeoutMs?: number) => gwApi.request("health", {}, timeoutMs),
   updateRun: () => gwApi.request("update.run", {}),
 };
