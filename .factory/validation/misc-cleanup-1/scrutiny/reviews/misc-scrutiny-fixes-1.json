@@ -1,0 +1,21 @@
+{
+  "featureId": "misc-scrutiny-fixes-1",
+  "reviewedAt": "2026-03-16T20:26:00+08:00",
+  "commitId": "2894d0e229d9ef2b43992e3d4bbcfa63fd6adef1",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass. Commit `2894d0e229d9ef2b43992e3d4bbcfa63fd6adef1` cleanly addresses the three residual code-quality scrutiny notes. The diff removes the dead service-page selectors from `src/style/pages.css`, adds explicit `gatewayToken = \"\"` and `modelConfigured = false` resets at the top of `src/pages/dashboard.ts` `render()`, and updates `src/lib/transition.ts` so a thenable returned by `onReconnect` is wrapped in `Promise.resolve(...).catch(...)` instead of being fire-and-forget without rejection handling. Current source inspection and validator reruns (`pnpm test -- --run`, `pnpm build`, `pnpm lint`, `cargo check`, `cargo test`) all succeeded, and I found no remaining feature-specific defects in this cleanup commit.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "skills",
+      "observation": "Mission metadata still assigns this feature to `ts-worker`, but that skill is not available in the workspace, so the implementation worker had to bypass the intended skill-specific procedure again.",
+      "evidence": "`C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\features.json` assigns `\"skillName\": \"ts-worker\"` for `misc-scrutiny-fixes-1`, while the feature handoff `C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\handoffs\\2026-03-16T12-21-17-488Z__misc-scrutiny-fixes-1__719a88ac-6e92-4dc6-9595-f1362b8919c6.json` records `Skill \"ts-worker\" not found` and a deviation explaining the worker implemented the fix manually."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed the mission artifacts, handoff, commit diff, and current source for `misc-scrutiny-fixes-1`. The cleanup commit fully resolves the three non-blocking code-quality follow-ups with no new defects found; only the systemic missing-`ts-worker` skill assignment issue remains in shared state."
+}
