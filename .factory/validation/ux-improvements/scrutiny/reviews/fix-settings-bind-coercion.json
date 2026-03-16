@@ -1,0 +1,26 @@
+{
+  "featureId": "fix-settings-bind-coercion",
+  "reviewedAt": "2026-03-16T19:31:51.1929438+08:00",
+  "commitId": "41359e5a25f3be5f14151d6b3230e5654c463b57",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "The original feature commit 152c66f already added the expanded bind/auth dropdown options, Chinese labels, the `auth=none` warning, and backend validation needed for VAL-UX-003. The fix commit 41359e5 removes the only blocking regression from that change: `src/pages/settings.ts` no longer mutates `pending.gateway.bind` inside the `gw-mode-select` handler, so switching between local and remote mode preserves `loopback`, `lan`, `0.0.0.0`, `auto`, `tailnet`, and `custom` as-is. The fix handoff records a passing `pnpm build`, so VAL-UX-004 is also satisfied.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The worker bootstrap still assumes repo-local `.factory/init.sh` and `.factory/services.yaml`, but neither file exists in this workspace, so the fix worker had to bypass those setup/validation steps.",
+      "evidence": "`D:\\TauriCode\\clawKeeper\\.factory` currently contains only `library/` and `validation/`; the fix transcript skeleton shows attempted access to `.factory/services.yaml` and `.factory/init.sh`; and the handoff `skillFeedback.deviations[0]` and `[1]` explicitly cite both files as absent."
+    },
+    {
+      "area": "skills",
+      "observation": "The mission still assigns `skillName: \"ts-worker\"` even though that skill is unavailable in the worker environment.",
+      "evidence": "`features.json` assigns `ts-worker` to `fix-settings-bind-coercion`; `D:\\TauriCode\\clawKeeper\\.factory\\skills` does not exist; the fix transcript skeleton includes a failed `Skill {\"skill\":\"ts-worker\"}` attempt; and the handoff `skillFeedback.deviations[2]` says the worker continued after `Skill \"ts-worker\" not found`."
+    }
+  ],
+  "addressesFailureFrom": "D:\\TauriCode\\clawKeeper\\.factory\\validation\\ux-improvements\\scrutiny\\reviews\\ux-settings-dropdown-expansion.json",
+  "summary": "Pass. The fix removes the original blocking bind coercion from `src/pages/settings.ts`, so the expanded settings dropdown feature now preserves all supported bind values across mode switches while keeping the new bind/auth options and Chinese `none` warning intact."
+}

@@ -1,7 +1,7 @@
 {
   "milestone": "ux-improvements",
-  "round": 1,
-  "status": "fail",
+  "round": 2,
+  "status": "pass",
   "validatorsRun": {
     "test": {
       "passed": true,
@@ -23,48 +23,31 @@
       "passed": null,
       "command": "not configured in this workspace",
       "exitCode": null,
-      "note": "The repo still has no repo-local .factory/services.yaml and package.json does not define a lint script in the ux-improvements milestone, so no lint validator exists yet."
+      "note": "The repo still has no repo-local .factory/services.yaml and package.json does not define a lint script in this milestone, so no lint validator exists yet."
     }
   },
   "reviewsSummary": {
-    "total": 3,
-    "passed": 2,
-    "failed": 1,
-    "failedFeatures": [
-      "ux-settings-dropdown-expansion"
-    ]
+    "total": 1,
+    "passed": 1,
+    "failed": 0,
+    "failedFeatures": []
   },
-  "blockingIssues": [
-    {
-      "featureId": "ux-settings-dropdown-expansion",
-      "severity": "blocking",
-      "description": "src/pages/settings.ts:559 still rewrites a valid loopback bind selection to lan when gw-mode-select is switched to remote, so the feature does not fully preserve/save supported bind values required by VAL-UX-003."
-    }
-  ],
+  "blockingIssues": [],
   "appliedUpdates": [],
   "suggestedGuidanceUpdates": [
     {
       "target": "mission bootstrap / AGENTS.md",
-      "suggestion": "Provision the repo-local bootstrap/shared-state files promised to workers (especially `.factory/services.yaml`, plus any required companion files) or update mission guidance so workers are not instructed to depend on files that are absent in this workspace.",
-      "evidence": "All three ux-improvements reviews reported ENOENT when reading `D:\\TauriCode\\clawKeeper\\.factory\\services.yaml`; this validator also confirmed `D:\\TauriCode\\clawKeeper\\.factory` currently contains only `library/` and `validation/`, so workers repeatedly fell back to mission AGENTS.md instead of the documented manifest-driven flow.",
+      "suggestion": "Provision the repo-local bootstrap/shared-state files promised to workers (especially `.factory/services.yaml` and `.factory/init.sh`) or update mission guidance so workers are not instructed to depend on files that are absent in this workspace.",
+      "evidence": "The rerun fix review for `fix-settings-bind-coercion` still found that `D:\\TauriCode\\clawKeeper\\.factory` contains only `library/` and `validation/`, while the worker transcript skeleton and handoff cited both `.factory/services.yaml` and `.factory/init.sh` as missing required bootstrap files.",
       "isSystemic": true
     },
     {
       "target": "feature skill assignments / shared skills",
-      "suggestion": "Only assign feature `skillName` values that actually exist in shared state, or add the missing worker skills before dispatching work. For this milestone the missing assignment observed was `ts-worker`.",
-      "evidence": "Each reviewed ux-improvements implementation feature (`ux-env-check-guidance`, `ux-install-log-filter`, `ux-settings-dropdown-expansion`) referenced `skillName: \"ts-worker\"`, but reviewer evidence showed the skill was unavailable and workers had to bypass the intended skill-driven procedure.",
+      "suggestion": "Only assign feature `skillName` values that actually exist in shared state, or add the missing worker skills before dispatching work. The ux-improvements rerun still assigned `ts-worker` even though that skill is unavailable in the worker environment.",
+      "evidence": "The `fix-settings-bind-coercion` review cites `features.json` assigning `skillName: \"ts-worker\"`, a failed `Skill {\"skill\":\"ts-worker\"}` attempt in the transcript skeleton, and handoff notes that the worker had to continue after `Skill \"ts-worker\" not found`.",
       "isSystemic": true
     }
   ],
-  "rejectedObservations": [
-    {
-      "observation": "Each individual review separately flagged the missing `.factory/services.yaml` bootstrap manifest.",
-      "reason": "duplicate of the aggregated bootstrap/shared-state recommendation above"
-    },
-    {
-      "observation": "Each individual review separately flagged the unavailable `ts-worker` skill assignment.",
-      "reason": "duplicate of the aggregated skill-assignment recommendation above"
-    }
-  ],
-  "previousRound": null
+  "rejectedObservations": [],
+  "previousRound": "D:\\TauriCode\\clawKeeper\\.factory\\validation\\ux-improvements\\scrutiny\\synthesis.round1.json"
 }
