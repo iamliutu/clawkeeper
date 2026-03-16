@@ -1,0 +1,7 @@
+services: {}
+
+commands:
+  build: Set-Location D:\TauriCode\clawKeeper; pnpm build
+  test: Set-Location D:\TauriCode\clawKeeper; pnpm test -- --run
+  lint: Set-Location D:\TauriCode\clawKeeper; pnpm lint
+  rust-check: Set-Location D:\TauriCode\clawKeeper\src-tauri; cargo check
