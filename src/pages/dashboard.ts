@@ -375,6 +375,27 @@ function bindEvents(page: HTMLElement) {
     closeModal(page, "envcheck-modal");
     openVersionModal(page);
   });
+  page.querySelector("#envcheck-list")?.addEventListener("click", (e) => {
+    const button = (e.target as HTMLElement).closest("[data-env-action]") as HTMLElement | null;
+    if (!button) return;
+
+    const action = button.dataset.envAction;
+    if (action === "retry-network") {
+      void openEnvCheckModal(page);
+      return;
+    }
+
+    if (action === "install-node") {
+      const detail = page.querySelector("#ec-node-detail") as HTMLElement | null;
+      if (detail) detail.textContent = "暂未接入自动安装，请先安装 Node.js 22 或更高版本后重新检测。";
+      return;
+    }
+
+    if (action === "upgrade-node") {
+      const detail = page.querySelector("#ec-node-detail") as HTMLElement | null;
+      if (detail) detail.textContent = "暂未接入自动升级，请先升级到 Node.js 22 或更高版本后重新检测。";
+    }
+  });
 
   // Version modal
   page.querySelector("#version-cancel")?.addEventListener("click", () => closeModal(page, "version-modal"));
@@ -412,6 +433,30 @@ function openModal(page: HTMLElement, id: string) {
 }
 
 // ===== ENV CHECK =====
+const CRITICAL_ENV_CHECK_KEYS = ["node", "npm", "network"] as const;
+
+function renderEnvActionButton(label: string, action: string, variant: "default" | "primary" = "default"): string {
+  const className = variant === "primary" ? "btn btn-sm btn-blue" : "btn btn-sm";
+  return `<button type="button" class="${className}" data-env-action="${escapeHtml(action)}">${escapeHtml(label)}</button>`;
+}
+
+function applyNodeEnvGuidance(detailSpan: HTMLElement, actionsDiv: HTMLElement, result: EnvCheckResult) {
+  if (result.version) {
+    detailSpan.textContent = `检测到 ${result.version}，版本过低，请升级到 Node.js 22 或更高版本。`;
+    actionsDiv.innerHTML = renderEnvActionButton("一键升级", "upgrade-node", "primary");
+    return;
+  }
+
+  detailSpan.textContent = "需要安装运行环境，点击下方按钮一键安装。";
+  actionsDiv.innerHTML = renderEnvActionButton("一键安装", "install-node", "primary");
+}
+
+function applyNetworkFailureGuidance(detailSpan: HTMLElement, actionsDiv: HTMLElement) {
+  detailSpan.style.display = "";
+  detailSpan.textContent = "网络连接失败，请检查网络后重试";
+  actionsDiv.innerHTML = renderEnvActionButton("重新检测", "retry-network");
+}
+
 async function openEnvCheckModal(page: HTMLElement) {
   openModal(page, "envcheck-modal");
   const results: Record<string, boolean> = {};
@@ -435,6 +480,7 @@ async function openEnvCheckModal(page: HTMLElement) {
   const netDetail = page.querySelector("#ec-network-detail") as HTMLElement;
   const netActions = page.querySelector("#ec-network-actions") as HTMLElement;
   netStatus.style.display = "none";
+  netDetail.style.display = "";
   netDetail.textContent = "等待检测...";
   netActions.innerHTML = "";
 
@@ -460,6 +506,9 @@ async function openEnvCheckModal(page: HTMLElement) {
 
     results[key] = result.ok;
     detailSpan.textContent = result.detail;
+    if (key === "node" && !result.ok) {
+      applyNodeEnvGuidance(detailSpan, actionsDiv, result);
+    }
     if (result.ok) {
       statusSpan.className = "env-check-status pass";
       statusSpan.textContent = "通过";
@@ -478,9 +527,11 @@ function updateEnvCheckFinish(page: HTMLElement, results: Record<string, boolean
   const bar = page.querySelector("#envcheck-bar") as HTMLElement;
   const statusEl = page.querySelector("#envcheck-status") as HTMLElement;
   const continueBtn = page.querySelector("#envcheck-continue") as HTMLButtonElement;
-  const allPass = Object.values(results).every((v) => v === true) && Object.keys(results).length === total;
+  const criticalChecksPassed = CRITICAL_ENV_CHECK_KEYS.every((key) => results[key] === true);
+  const hasAllCriticalResults = CRITICAL_ENV_CHECK_KEYS.every((key) => Object.prototype.hasOwnProperty.call(results, key));
+  const canContinue = criticalChecksPassed && hasAllCriticalResults;
 
-  if (allPass) {
+  if (canContinue) {
     bar.classList.add("done");
     statusEl.textContent = "环境检测通过";
     statusEl.className = "modal-status done";
@@ -508,7 +559,7 @@ async function runNetworkCheck(page: HTMLElement, results: Record<string, boolea
     ${MIRRORS.map(m => `
       <div class="mirror-item testing" data-mirror="${m.id}" style="display:flex;align-items:center;gap:6px;padding:6px 10px;border:1px solid var(--card-border);border-radius:6px;cursor:pointer;font-size:13px;">
         <span class="mirror-radio" style="flex-shrink:0;"></span>
-        <span class="mirror-name" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${m.name}</span>
+        <span class="mirror-name" style="flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${escapeHtml(m.name)}</span>
         <span class="mirror-latency testing" id="ec-mlat-${m.id}" style="flex-shrink:0;font-size:12px;"><span class="spinner" style="width:12px;height:12px;"></span></span>
       </div>`).join("")}
   </div>`;
@@ -549,8 +600,8 @@ async function runNetworkCheck(page: HTMLElement, results: Record<string, boolea
     detailSpan.style.display = "none";
     results["network"] = true;
   } else {
-    detailSpan.textContent = "所有源均不可达";
     results["network"] = false;
+    applyNetworkFailureGuidance(detailSpan, actionsDiv);
   }
 
   // Allow user to click to change selection
