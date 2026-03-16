@@ -1,0 +1,327 @@
+﻿{
+    "groupId":  "repo-cli-validation-code-quality",
+    "testedAt":  "2026-03-16T12:45:50.9135281Z",
+    "isolation":  {
+                      "repoRoot":  "D:\\TauriCode\\clawKeeper",
+                      "missionDir":  "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df",
+                      "workingTree":  "D:\\TauriCode\\clawKeeper",
+                      "allowedPort":  1420,
+                      "sourceModifications":  false,
+                      "maxConcurrency":  1
+                  },
+    "toolsUsed":  [
+                      "Read",
+                      "Grep",
+                      "Glob",
+                      "Execute"
+                  ],
+    "assertions":  [
+                       {
+                           "id":  "VAL-QUAL-001",
+                           "title":  "service.ts deleted",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect src/pages for service page",
+                                             "expected":  "src/pages/service.ts is absent",
+                                             "observed":  "Directory listing for src/pages contains agents.ts, chat-work.ts, dashboard.ts, models.ts, and settings.ts only."
+                                         },
+                                         {
+                                             "action":  "Search source imports for service page references",
+                                             "expected":  "No imports or references target service.ts",
+                                             "observed":  "Fixed-string searches for ./service, ../pages/service, and service.ts under src/ returned no matches."
+                                         },
+                                         {
+                                             "action":  "Run pnpm build",
+                                             "expected":  "Build succeeds without missing-module errors",
+                                             "observed":  "pnpm build completed successfully with exit code 0."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "commandLogs":  [
+                                                                "code-quality/repo-cli-validation/pnpm-build.txt"
+                                                            ],
+                                            "fileRefs":  [
+                                                             "src/pages (directory listing, no service.ts)",
+                                                             "src/ search for ./service / ../pages/service / service.ts -\u003e no matches"
+                                                         ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-QUAL-002",
+                           "title":  "Transition logic extracted to shared module",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect shared transition module",
+                                             "expected":  "src/lib exports reusable transition type/constants/helpers",
+                                             "observed":  "src/lib/transition.ts exports TransitionPhase, TransitionState, TRANSITION_TIMEOUT, TRANSITION_POLL_INTERVAL, resetTransition, enterTransition, getTransitionPollInterval, and checkTransitionDone."
+                                         },
+                                         {
+                                             "action":  "Inspect dashboard transition wiring",
+                                             "expected":  "dashboard.ts imports and uses shared transition helpers instead of defining them locally",
+                                             "observed":  "dashboard.ts imports transition helpers at lines 8-14 and calls enterTransition/resetTransition/checkTransitionDone/getTransitionPollInterval at lines 791-817, 901, 1058, and 1075."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "commandLogs":  [
+
+                                                            ],
+                                            "fileRefs":  [
+                                                             "src/lib/transition.ts:1-46",
+                                                             "src/pages/dashboard.ts:8-14",
+                                                             "src/pages/dashboard.ts:791-817",
+                                                             "src/pages/dashboard.ts:901",
+                                                             "src/pages/dashboard.ts:1058",
+                                                             "src/pages/dashboard.ts:1075"
+                                                         ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-QUAL-003",
+                           "title":  "Module-level variables reset in render()",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect dashboard render entry",
+                                             "expected":  "Dashboard render resets mutable module-level state",
+                                             "observed":  "dashboard.ts render resets gatewayToken, modelConfigured, _transition, _transitionStart, _refreshing, _wsReconnectTriggered, statusLoaded, rpcEverConnected, agentCache, agentCacheTime, and selectedMirrorId before building the page."
+                                         },
+                                         {
+                                             "action":  "Inspect agents render entry",
+                                             "expected":  "Agents render resets cached page state",
+                                             "observed":  "agents.ts render resets agents, perAgentSkills, perAgentSkillDetails, cachedConfig, and refreshTimer before building the page."
+                                         },
+                                         {
+                                             "action":  "Inspect settings render entry",
+                                             "expected":  "Settings render resets mutable module-level state",
+                                             "observed":  "settings.ts render resets tokenVisible, pending changes, channelsConfig, pluginStatus, _rebuilding, _rebuildQueued, _localConfigCache, and _localConfigTs before building the page."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "commandLogs":  [
+
+                                                            ],
+                                            "fileRefs":  [
+                                                             "src/pages/dashboard.ts:1110-1126",
+                                                             "src/pages/agents.ts:535-543",
+                                                             "src/pages/settings.ts:1204-1212"
+                                                         ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-QUAL-004",
+                           "title":  "Debug console.log removed from pages",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Search src/pages for console.log and console.warn",
+                                             "expected":  "No debug console.log or console.warn calls remain",
+                                             "observed":  "Grep for console.(log|warn) under src/pages returned no matches."
+                                         },
+                                         {
+                                             "action":  "Inspect remaining console usage",
+                                             "expected":  "Only genuine error logging remains",
+                                             "observed":  "Remaining page console calls are console.error in dashboard.ts:797,809,821 and models.ts:178,635,814."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "commandLogs":  [
+
+                                                            ],
+                                            "fileRefs":  [
+                                                             "src/pages search for console.(log|warn) -\u003e no matches",
+                                                             "src/pages/dashboard.ts:797",
+                                                             "src/pages/dashboard.ts:809",
+                                                             "src/pages/dashboard.ts:821",
+                                                             "src/pages/models.ts:178",
+                                                             "src/pages/models.ts:635",
+                                                             "src/pages/models.ts:814"
+                                                         ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-QUAL-005",
+                           "title":  "navigator.platform replaced",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Search source for literal navigator.platform",
+                                             "expected":  "No direct navigator.platform usage remains",
+                                             "observed":  "Grep for navigator.platform under src/ returned no matches."
+                                         },
+                                         {
+                                             "action":  "Inspect platform detection helper",
+                                             "expected":  "gateway-ws uses navigator.userAgentData?.platform with fallback",
+                                             "observed":  "src/lib/gateway-ws.ts reads userAgentData?.platform at line 28 and falls back via Reflect.get(navigator, \"platform\") at line 29."
+                                         },
+                                         {
+                                             "action":  "Run pnpm build",
+                                             "expected":  "TypeScript compiles successfully after the replacement",
+                                             "observed":  "pnpm build completed successfully with exit code 0."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "commandLogs":  [
+                                                                "code-quality/repo-cli-validation/pnpm-build.txt"
+                                                            ],
+                                            "fileRefs":  [
+                                                             "src/lib/gateway-ws.ts:28-29",
+                                                             "src/ search for navigator.platform -\u003e no matches"
+                                                         ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-QUAL-006",
+                           "title":  "vitest introduced with working configuration",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect package.json",
+                                             "expected":  "Vitest dependency and test script are present",
+                                             "observed":  "package.json defines \"test\": \"vitest\" and includes vitest in devDependencies."
+                                         },
+                                         {
+                                             "action":  "Inspect Vitest config and sample test",
+                                             "expected":  "A Vitest config file exists and at least one test file is present",
+                                             "observed":  "vitest.config.ts configures node environment and src/**/*.test.ts includes; src/lib/__tests__/utils.test.ts imports Vitest and defines escapeHtml tests."
+                                         },
+                                         {
+                                             "action":  "Run pnpm test -- --run",
+                                             "expected":  "Vitest executes successfully",
+                                             "observed":  "pnpm test -- --run passed with 1 file / 2 tests passed and exit code 0."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "commandLogs":  [
+                                                                "code-quality/repo-cli-validation/pnpm-test-run.txt"
+                                                            ],
+                                            "fileRefs":  [
+                                                             "package.json:10,34",
+                                                             "vitest.config.ts:1,5-6",
+                                                             "src/lib/__tests__/utils.test.ts:1-8"
+                                                         ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-QUAL-007",
+                           "title":  "eslint introduced with working configuration",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect package.json",
+                                             "expected":  "ESLint dependencies and lint script are present",
+                                             "observed":  "package.json defines \"lint\": \"eslint src/\" and includes eslint plus @typescript-eslint parser/plugin in devDependencies."
+                                         },
+                                         {
+                                             "action":  "Inspect ESLint config",
+                                             "expected":  "ESLint config exists with TypeScript support",
+                                             "observed":  "eslint.config.mjs imports the TypeScript parser/plugin, ignores dist/node_modules/src-tauri, and targets src/**/*.ts files."
+                                         },
+                                         {
+                                             "action":  "Run pnpm lint",
+                                             "expected":  "Lint executes successfully",
+                                             "observed":  "pnpm lint completed successfully with exit code 0."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "commandLogs":  [
+                                                                "code-quality/repo-cli-validation/pnpm-lint.txt"
+                                                            ],
+                                            "fileRefs":  [
+                                                             "package.json:11,28-30",
+                                                             "eslint.config.mjs:1-2,6,9"
+                                                         ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-QUAL-008",
+                           "title":  "All builds and tests pass",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Run pnpm build",
+                                             "expected":  "Frontend build passes",
+                                             "observed":  "pnpm build exited 0."
+                                         },
+                                         {
+                                             "action":  "Run pnpm test -- --run",
+                                             "expected":  "Frontend tests pass",
+                                             "observed":  "pnpm test -- --run exited 0."
+                                         },
+                                         {
+                                             "action":  "Run pnpm lint",
+                                             "expected":  "Frontend lint passes",
+                                             "observed":  "pnpm lint exited 0."
+                                         },
+                                         {
+                                             "action":  "Run cargo check",
+                                             "expected":  "Rust workspace checks pass",
+                                             "observed":  "cargo check exited 0; only the documented pre-existing dead_code warning from src-tauri/src/commands/mod.rs:16 appeared."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "commandLogs":  [
+                                                                "code-quality/repo-cli-validation/pnpm-build.txt",
+                                                                "code-quality/repo-cli-validation/pnpm-test-run.txt",
+                                                                "code-quality/repo-cli-validation/pnpm-lint.txt",
+                                                                "code-quality/repo-cli-validation/cargo-check.txt"
+                                                            ],
+                                            "fileRefs":  [
+                                                             ".factory/services.yaml:3-7"
+                                                         ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-CROSS-004",
+                           "title":  "Complete build pipeline passes after all milestones",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect repo validation command coverage",
+                                             "expected":  "Repo exposes build/test/lint/rust-check commands for validation",
+                                             "observed":  ".factory/services.yaml defines build, test, lint, and rust-check commands at lines 3-7."
+                                         },
+                                         {
+                                             "action":  "Run frontend pipeline",
+                                             "expected":  "build, test, and lint all pass",
+                                             "observed":  "pnpm build, pnpm test -- --run, and pnpm lint all exited 0."
+                                         },
+                                         {
+                                             "action":  "Run Rust pipeline",
+                                             "expected":  "cargo check and cargo test both pass",
+                                             "observed":  "cargo check exited 0 and cargo test exited 0 with 13 Rust tests passed."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "commandLogs":  [
+                                                                "code-quality/repo-cli-validation/pnpm-build.txt",
+                                                                "code-quality/repo-cli-validation/pnpm-test-run.txt",
+                                                                "code-quality/repo-cli-validation/pnpm-lint.txt",
+                                                                "code-quality/repo-cli-validation/cargo-check.txt",
+                                                                "code-quality/repo-cli-validation/cargo-test.txt"
+                                                            ],
+                                            "fileRefs":  [
+                                                             ".factory/services.yaml:3-7",
+                                                             "src-tauri/src/commands/mod.rs:16 (documented warning only)"
+                                                         ]
+                                        },
+                           "issues":  null
+                       }
+                   ],
+    "frictions":  [
+
+                  ],
+    "blockers":  [
+
+                 ],
+    "summary":  "Tested 9 assigned assertions on the repo-cli-validation surface: 9 passed, 0 failed, 0 blocked."
+}

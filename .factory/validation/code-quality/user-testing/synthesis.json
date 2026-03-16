@@ -1,0 +1,32 @@
+{
+  "milestone": "code-quality",
+  "round": 1,
+  "status": "pass",
+  "assertionsSummary": {
+    "total": 9,
+    "passed": 9,
+    "failed": 0,
+    "blocked": 0
+  },
+  "passedAssertions": [
+    "VAL-QUAL-001",
+    "VAL-QUAL-002",
+    "VAL-QUAL-003",
+    "VAL-QUAL-004",
+    "VAL-QUAL-005",
+    "VAL-QUAL-006",
+    "VAL-QUAL-007",
+    "VAL-QUAL-008",
+    "VAL-CROSS-004"
+  ],
+  "failedAssertions": [],
+  "blockedAssertions": [],
+  "appliedUpdates": [
+    {
+      "target": "user-testing.md",
+      "description": "Added code-quality repo-cli validation notes covering the full build/test/lint/cargo pipeline and the known non-blocking cargo warning handling.",
+      "source": "flow-report"
+    }
+  ],
+  "previousRound": null
+}

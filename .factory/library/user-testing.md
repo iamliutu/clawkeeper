@@ -20,6 +20,13 @@
 - Repo-local `.factory/init.sh` is still absent in this workspace.
 - No long-running services are required for validation; allowed port usage remains `1420` only.
 
+## Code Quality User Testing Notes
+
+- Milestone: `code-quality`
+- Surface used for validation: `repo-cli-validation`
+- This round validates the shipped repo workflow through the real command surface: `pnpm build`, `pnpm test -- --run`, `pnpm lint`, `cargo check`, and `cargo test`, plus targeted inspection of the TypeScript pages/lib files and repo config files named in the validation contract.
+- The documented pre-existing Rust warning in `src-tauri/src/commands/mod.rs:16` is non-blocking when `cargo check` / `cargo test` exit `0`; rely on exit codes plus captured output.
+
 ## Misc Cleanup 1 User Testing Notes
 
 - Milestone: `misc-cleanup-1`
