@@ -114,6 +114,14 @@ fn strip_utf8_bom(text: &str) -> &str {
     text.trim_start_matches('\u{feff}')
 }
 
+fn parse_openclaw_config_text(text: &str) -> Result<serde_json::Value, String> {
+    json5::from_str(strip_utf8_bom(text)).map_err(|e| format!("解析配置失败: {e}"))
+}
+
+fn parse_openclaw_config_text_silent(text: &str) -> Option<serde_json::Value> {
+    json5::from_str(strip_utf8_bom(text)).ok()
+}
+
 fn openclaw_config_path() -> Result<PathBuf, String> {
     dirs::home_dir()
         .map(|h| h.join(".openclaw").join("openclaw.json"))
@@ -128,21 +136,19 @@ fn lock_openclaw_config_write() -> Result<MutexGuard<'static, ()>, String> {
 
 fn read_openclaw_config_value(path: &Path) -> Result<serde_json::Value, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("读取配置失败: {e}"))?;
-    let text = strip_utf8_bom(&text);
     if text.trim().is_empty() {
         return Ok(serde_json::json!({}));
     }
-    serde_json::from_str(text).map_err(|e| format!("解析配置失败: {e}"))
+    parse_openclaw_config_text(&text)
 }
 
 fn read_openclaw_config_value_or_default(path: &Path) -> Result<serde_json::Value, String> {
     match std::fs::read_to_string(path) {
         Ok(text) => {
-            let text = strip_utf8_bom(&text);
             if text.trim().is_empty() {
                 Ok(serde_json::json!({}))
             } else {
-                serde_json::from_str(text).map_err(|e| format!("解析配置失败: {e}"))
+                parse_openclaw_config_text(&text)
             }
         }
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(serde_json::json!({})),
@@ -920,10 +926,7 @@ pub fn check_model_configured() -> bool {
     dirs::home_dir()
         .map(|h| h.join(".openclaw").join("openclaw.json"))
         .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|text| {
-            let text = text.trim_start_matches('\u{feff}');
-            serde_json::from_str::<serde_json::Value>(text).ok()
-        })
+        .and_then(|text| parse_openclaw_config_text_silent(&text))
         .and_then(|json| {
             let providers = json.pointer("/models/providers")?.as_object()?;
             // Check if any provider has a non-empty apiKey
@@ -1046,10 +1049,7 @@ pub fn get_gateway_info() -> GatewayInfo {
     let json = config_path
         .as_ref()
         .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|text| {
-            let text = text.trim_start_matches('\u{feff}');
-            serde_json::from_str::<serde_json::Value>(text).ok()
-        });
+        .and_then(|text| parse_openclaw_config_text_silent(&text));
 
     let port = json.as_ref()
         .and_then(|j| j.pointer("/gateway/port")?.as_u64())
@@ -1288,8 +1288,7 @@ pub fn update_agent_model(id: String, model: String) -> Result<String, String> {
 pub fn get_agent_channels(id: String) -> Result<serde_json::Value, String> {
     let path = openclaw_dir().join("openclaw.json");
     let content = std::fs::read_to_string(&path).map_err(|e| format!("读取配置失败: {e}"))?;
-    let content = content.trim_start_matches('\u{feff}');
-    let config: serde_json::Value = serde_json::from_str(content).map_err(|e| format!("解析 JSON 失败: {e}"))?;
+    let config = parse_openclaw_config_text(&content)?;
 
     let agents_list = config.pointer("/agents/list")
         .and_then(|l| l.as_array())
@@ -1378,6 +1377,10 @@ mod tests {
         let _ = fs::remove_dir_all(&path);
         fs::create_dir_all(&path).expect("should create test directory");
         path.join("openclaw.json")
+    }
+
+    fn write_raw_test_config(path: &std::path::Path, content: &str) {
+        fs::write(path, content).expect("should write raw config");
     }
 
     #[test]
@@ -1479,6 +1482,112 @@ mod tests {
                 .and_then(|value| value.as_str()),
             Some("claude-3-7-sonnet")
         );
+
+        let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
+    }
+
+    #[test]
+    fn test_read_openclaw_config_value_supports_json5_comments() {
+        let path = test_config_path("json5-comments");
+        write_raw_test_config(
+            &path,
+            r#"{
+                // gateway comment
+                "gateway": {
+                    "mode": "local"
+                }
+            }"#,
+        );
+
+        let config = read_openclaw_config_value(&path).expect("should parse JSON5 comments");
+        assert_eq!(
+            config.pointer("/gateway/mode").and_then(|value| value.as_str()),
+            Some("local")
+        );
+
+        let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
+    }
+
+    #[test]
+    fn test_read_openclaw_config_value_supports_trailing_commas() {
+        let path = test_config_path("json5-trailing-commas");
+        write_raw_test_config(
+            &path,
+            r#"{
+                "gateway": {
+                    "mode": "local",
+                },
+            }"#,
+        );
+
+        let config = read_openclaw_config_value(&path).expect("should parse trailing commas");
+        assert_eq!(
+            config.pointer("/gateway/mode").and_then(|value| value.as_str()),
+            Some("local")
+        );
+
+        let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
+    }
+
+    #[test]
+    fn test_read_openclaw_config_value_supports_unquoted_keys() {
+        let path = test_config_path("json5-unquoted-keys");
+        write_raw_test_config(
+            &path,
+            r#"{
+                gateway: {
+                    mode: "local"
+                }
+            }"#,
+        );
+
+        let config = read_openclaw_config_value(&path).expect("should parse unquoted keys");
+        assert_eq!(
+            config.pointer("/gateway/mode").and_then(|value| value.as_str()),
+            Some("local")
+        );
+
+        let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
+    }
+
+    #[test]
+    fn test_read_openclaw_config_value_supports_standard_json() {
+        let path = test_config_path("standard-json");
+        write_raw_test_config(&path, r#"{"gateway":{"mode":"local"}}"#);
+
+        let config = read_openclaw_config_value(&path).expect("should parse standard JSON");
+        assert_eq!(
+            config.pointer("/gateway/mode").and_then(|value| value.as_str()),
+            Some("local")
+        );
+
+        let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
+    }
+
+    #[test]
+    fn test_read_openclaw_config_value_supports_bom_with_json5() {
+        let path = test_config_path("bom-json5");
+        write_raw_test_config(
+            &path,
+            "\u{feff}{\n  gateway: {\n    mode: 'local',\n  },\n}",
+        );
+
+        let config = read_openclaw_config_value(&path).expect("should parse BOM-prefixed JSON5");
+        assert_eq!(
+            config.pointer("/gateway/mode").and_then(|value| value.as_str()),
+            Some("local")
+        );
+
+        let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
+    }
+
+    #[test]
+    fn test_read_openclaw_config_value_returns_chinese_parse_error() {
+        let path = test_config_path("invalid-json5");
+        write_raw_test_config(&path, "{ gateway: ");
+
+        let error = read_openclaw_config_value(&path).expect_err("should reject invalid JSON5");
+        assert!(error.starts_with("解析配置失败:"));
 
         let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
     }
