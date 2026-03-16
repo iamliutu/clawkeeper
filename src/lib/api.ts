@@ -55,7 +55,6 @@ export interface AgentInfo {
 export const api = {
   checkNode: () => invoke<EnvCheckResult>("check_node"),
   checkNpm: () => invoke<EnvCheckResult>("check_npm"),
-  checkGit: () => invoke<EnvCheckResult>("check_git"),
   checkNetwork: () => invoke<EnvCheckResult>("check_network"),
 
   getNpmRegistry: () => invoke<string>("get_npm_registry"),

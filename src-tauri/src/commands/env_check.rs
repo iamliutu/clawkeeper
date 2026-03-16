@@ -87,22 +87,6 @@ pub fn check_npm() -> EnvCheckResult {
 }
 
 #[tauri::command]
-pub fn check_git() -> EnvCheckResult {
-    match run_cmd("git", &["--version"]) {
-        Ok(ver) => EnvCheckResult {
-            ok: true,
-            version: Some(ver.clone()),
-            detail: ver,
-        },
-        Err(_) => EnvCheckResult {
-            ok: false,
-            version: None,
-            detail: "未检测到 Git".to_string(),
-        },
-    }
-}
-
-#[tauri::command]
 pub async fn check_network() -> EnvCheckResult {
     let start = std::time::Instant::now();
     match reqwest_lite("https://registry.npmmirror.com/").await {

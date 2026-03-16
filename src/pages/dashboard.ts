@@ -239,15 +239,6 @@ function buildPage(): HTMLElement {
               <span class="env-check-status checking" id="ec-npm-status" style="opacity:.4"><span class="spinner"></span></span>
               <div id="ec-npm-actions"></div>
             </li>
-            <li class="env-check-item" data-key="git">
-              <span class="env-check-icon">🔀</span>
-              <div class="env-check-info">
-                <div class="env-check-name">Git</div>
-                <div class="env-check-detail" id="ec-git-detail">等待检测...</div>
-              </div>
-              <span class="env-check-status checking" id="ec-git-status" style="opacity:.4"><span class="spinner"></span></span>
-              <div id="ec-git-actions"></div>
-            </li>
             <li class="env-check-item" data-key="network">
               <span class="env-check-icon">🌐</span>
               <div class="env-check-info">
@@ -427,9 +418,8 @@ async function openEnvCheckModal(page: HTMLElement) {
   const preChecks = [
     { key: "node", fn: () => api.checkNode() },
     { key: "npm", fn: () => api.checkNpm() },
-    { key: "git", fn: () => api.checkGit() },
   ];
-  const totalSteps = preChecks.length + 1; // +1 for network
+  const totalSteps = preChecks.length + 1;
 
   const bar = page.querySelector("#envcheck-bar") as HTMLElement;
   const statusEl = page.querySelector("#envcheck-status") as HTMLElement;

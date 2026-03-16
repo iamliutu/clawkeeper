@@ -17,7 +17,6 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             commands::check_node,
             commands::check_npm,
-            commands::check_git,
             commands::check_network,
             commands::get_npm_registry,
             commands::set_npm_registry,
