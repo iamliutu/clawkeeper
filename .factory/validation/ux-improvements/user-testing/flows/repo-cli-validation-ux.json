@@ -1,0 +1,52 @@
+{
+  "surface": "repo-cli-validation",
+  "assertions": [
+    {
+      "id": "VAL-UX-001",
+      "status": "pass",
+      "reason": "仪表盘环境检测代码为 Node 缺失、Node 版本过低、网络失败分别提供中文说明和对应按钮，且阻塞检查仅包含 node/npm/network，没有 Git 阻塞项。",
+      "evidence": [
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\dashboard.ts:436-457",
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\dashboard.ts:463-467",
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\ux-improvements\\repo-cli-validation\\inspection-notes.md"
+      ]
+    },
+    {
+      "id": "VAL-UX-002",
+      "status": "pass",
+      "reason": "安装日志过滤逻辑会忽略 WARN，将 added X packages 映射为“安装完成 ✓”，并把常见 npm 错误翻译为中文；安装 catch 分支通过 translateInstallError 和 escapeHtml 渲染，不直接输出原始错误对象。",
+      "evidence": [
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\dashboard.ts:651-667",
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\dashboard.ts:675-745",
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\ux-improvements\\repo-cli-validation\\inspection-notes.md"
+      ]
+    },
+    {
+      "id": "VAL-UX-003",
+      "status": "pass",
+      "reason": "设置页下拉选项包含要求的 bind/auth 新模式且标签为中文；选择 none 会显示安全警告；模式切换仅更新 pending.gateway.mode，不会清空 pending.gateway.bind，因此 bind 选择会被保留。",
+      "evidence": [
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\settings.ts:117-130",
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\settings.ts:396-397",
+        "D:\\TauriCode\\clawKeeper\\src\\pages\\settings.ts:549-569",
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\ux-improvements\\repo-cli-validation\\inspection-notes.md"
+      ]
+    },
+    {
+      "id": "VAL-UX-004",
+      "status": "pass",
+      "reason": "前端构建命令通过，TypeScript 和 Vite 生产构建均成功完成。",
+      "evidence": [
+        "Command: Set-Location D:\\TauriCode\\clawKeeper; pnpm build",
+        "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\ux-improvements\\repo-cli-validation\\build-output-clean.txt"
+      ]
+    }
+  ],
+  "toolsUsed": [
+    "Execute",
+    "Read",
+    "Grep"
+  ],
+  "frictions": [],
+  "blockers": []
+}
