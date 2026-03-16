@@ -8,6 +8,7 @@ use std::sync::{
 };
 
 const NO_WINDOW: u32 = 0x08000000;
+const DEFAULT_GATEWAY_PORT: u16 = 18789;
 
 static OPENCLAW_IN_WSL: AtomicBool = AtomicBool::new(false);
 static OPENCLAW_CONFIG_WRITE_LOCK: LazyLock<Mutex<()>> = LazyLock::new(|| Mutex::new(()));
@@ -154,6 +155,21 @@ fn read_openclaw_config_value_or_default(path: &Path) -> Result<serde_json::Valu
         Err(err) if err.kind() == std::io::ErrorKind::NotFound => Ok(serde_json::json!({})),
         Err(err) => Err(format!("读取配置失败: {err}")),
     }
+}
+
+fn read_gateway_port_at_path(path: &Path) -> u16 {
+    read_openclaw_config_value_or_default(path)
+        .ok()
+        .and_then(|json| json.pointer("/gateway/port").and_then(|value| value.as_u64()))
+        .and_then(|port| u16::try_from(port).ok())
+        .unwrap_or(DEFAULT_GATEWAY_PORT)
+}
+
+fn read_gateway_port_from_config() -> u16 {
+    openclaw_config_path()
+        .ok()
+        .map(|path| read_gateway_port_at_path(&path))
+        .unwrap_or(DEFAULT_GATEWAY_PORT)
 }
 
 fn next_openclaw_config_temp_path(path: &Path) -> Result<PathBuf, String> {
@@ -562,6 +578,7 @@ pub async fn get_openclaw_status() -> OpenClawStatus {
     tokio::task::spawn_blocking(|| {
         let package_info = detect_openclaw_package();
         let pid = find_gateway_pid();
+        let port = pid.map(|_| read_gateway_port_from_config());
 
         OpenClawStatus {
             installed: package_info.is_some(),
@@ -569,7 +586,7 @@ pub async fn get_openclaw_status() -> OpenClawStatus {
             version: package_info.as_ref().map(|(_, v)| v.clone()),
             edition: package_info.as_ref().map(|(e, _)| e.clone()),
             pid,
-            port: if pid.is_some() { Some(18789) } else { None },
+            port,
             uptime: None,
         }
     })
@@ -1053,7 +1070,7 @@ pub fn get_gateway_info() -> GatewayInfo {
 
     let port = json.as_ref()
         .and_then(|j| j.pointer("/gateway/port")?.as_u64())
-        .unwrap_or(18789) as u16;
+        .unwrap_or(DEFAULT_GATEWAY_PORT as u64) as u16;
 
     let mode_raw = json.as_ref()
         .and_then(|j| j.pointer("/gateway/mode")?.as_str().map(|s| s.to_string()))
@@ -1360,8 +1377,8 @@ pub fn open_directory(path: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::{
-        generate_gateway_token, mutate_openclaw_config_at_path, read_openclaw_config_value,
-        write_openclaw_config_atomically,
+        generate_gateway_token, mutate_openclaw_config_at_path, read_gateway_port_at_path,
+        read_openclaw_config_value, write_openclaw_config_atomically, DEFAULT_GATEWAY_PORT,
     };
     use std::fs;
     use std::path::PathBuf;
@@ -1590,5 +1607,50 @@ mod tests {
         assert!(error.starts_with("解析配置失败:"));
 
         let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
+    }
+
+    #[test]
+    fn test_read_gateway_port_at_path_returns_configured_port() {
+        let path = test_config_path("gateway-port-configured");
+        write_raw_test_config(
+            &path,
+            r#"{
+                gateway: {
+                    port: 24567,
+                },
+            }"#,
+        );
+
+        assert_eq!(read_gateway_port_at_path(&path), 24567);
+
+        let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
+    }
+
+    #[test]
+    fn test_read_gateway_port_at_path_defaults_when_port_missing() {
+        let path = test_config_path("gateway-port-missing");
+        write_raw_test_config(
+            &path,
+            r#"{
+                gateway: {
+                    mode: 'local',
+                },
+            }"#,
+        );
+
+        assert_eq!(read_gateway_port_at_path(&path), DEFAULT_GATEWAY_PORT);
+
+        let _ = fs::remove_dir_all(path.parent().expect("test file should have parent"));
+    }
+
+    #[test]
+    fn test_read_gateway_port_at_path_defaults_when_config_missing() {
+        let path = test_config_path("gateway-port-file-missing");
+        let parent = path.parent().expect("test file should have parent").to_path_buf();
+        let _ = fs::remove_file(&path);
+
+        assert_eq!(read_gateway_port_at_path(&path), DEFAULT_GATEWAY_PORT);
+
+        let _ = fs::remove_dir_all(parent);
     }
 }
