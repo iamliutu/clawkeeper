@@ -1,0 +1,33 @@
+{
+  "featureId": "ux-settings-dropdown-expansion",
+  "reviewedAt": "2026-03-16T19:21:10.6296979+08:00",
+  "commitId": "152c66faa45b46194eef6c74df95d562445676e2",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "fail",
+  "codeReview": {
+    "summary": "The diff does add the requested bind/auth options, the Chinese `auth=none` warning, and the backend allowlist updates for the new values. However, the remote-mode toggle still silently rewrites the valid `loopback` bind option back to `lan`, so the feature does not fully preserve/save the supported bind values required by VAL-UX-003.",
+    "issues": [
+      {
+        "file": "src/pages/settings.ts",
+        "line": 559,
+        "severity": "blocking",
+        "description": "When `gw-mode-select` is switched to `remote`, the handler forces `pending.gateway.bind` away from `loopback` and into `lan` whenever the staged/current bind is `loopback` (`gwInfo.bind !== \"loopback\" ? gwInfo.bind : \"lan\"`). `loopback` is now an explicit supported bind mode, so a local→remote toggle can silently discard that valid value and save the wrong config unless the user manually reselects it."
+      }
+    ]
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The worker bootstrap still expected a repo-level `.factory/services.yaml`, but this repository does not have that file, so the worker had to fall back to mission guidance for validator commands.",
+      "evidence": "Repo listing shows `D:\\TauriCode\\clawKeeper\\.factory` contains only `library/` and `validation/`; `Read D:\\TauriCode\\clawKeeper\\.factory\\services.yaml` returned ENOENT; `.factory/library/user-testing.md` explicitly says no `.factory/services.yaml` is present; the handoff `skillFeedback.deviations[0]` for session `8c29996e-0614-47e0-bf6f-fc6dd76826bd` cites the same fallback."
+    },
+    {
+      "area": "skills",
+      "observation": "The feature metadata assigned `ts-worker`, but that skill was not available in the worker environment, so the worker could not follow the prescribed skill procedure.",
+      "evidence": "`features.json` assigns `skillName: \"ts-worker\"` to `ux-settings-dropdown-expansion`; `D:\\TauriCode\\clawKeeper\\.factory\\skills` does not exist; the worker transcript skeleton records a failed `Skill {\"skill\":\"ts-worker\"}` call; and the handoff `skillFeedback.deviations[1]` says the worker received `Skill \"ts-worker\" not found`."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Fail. Although the dropdowns and warning were expanded as requested and backend validation was updated, the mode-switch handler still coerces the valid `loopback` bind value to `lan` when returning to remote mode, so the feature does not fully preserve/save supported bind modes."
+}

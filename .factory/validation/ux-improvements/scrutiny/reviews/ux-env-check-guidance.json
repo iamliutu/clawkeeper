@@ -1,0 +1,26 @@
+{
+  "featureId": "ux-env-check-guidance",
+  "reviewedAt": "2026-03-16T19:20:14.2104759+08:00",
+  "commitId": "02a421fd68b869cf93e2e57490e24905e94062b7",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "The dashboard env-check flow now adds actionable Chinese guidance for missing/old Node.js, shows a retry action for network failure, gates the continue button on only the critical checks (node/npm/network), and uses escaped HTML for the new button rendering and mirror-name interpolation. I did not find any correctness, regression, or security issues against VAL-UX-001 in this feature diff.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The worker bootstrap still directed the implementation worker to read `.factory/services.yaml`, but this repository does not have that file, so the worker had to fall back to mission AGENTS.md for validator commands.",
+      "evidence": "Repo listing shows `D:\\TauriCode\\clawKeeper\\.factory` contains only `library/` and `validation/`; `Read D:\\TauriCode\\clawKeeper\\.factory\\services.yaml` returned ENOENT; handoff `skillFeedback.deviations[0]` and transcript for session `b5aa1a62-6c80-4c2d-9448-c5bb05c4ec8b` both cite the missing manifest."
+    },
+    {
+      "area": "skills",
+      "observation": "The mission assigned the `ts-worker` skill for this feature, but that skill was not available in the worker environment, so the worker could not follow the prescribed skill procedure and implemented the change manually.",
+      "evidence": "`features.json` assigns `skillName: \"ts-worker\"` to `ux-env-check-guidance`; `Read D:\\TauriCode\\clawKeeper\\.factory\\skills\\ts-worker\\SKILL.md` returned ENOENT; the worker transcript skeleton records a failed `Skill {\"skill\":\"ts-worker\"}` call, and the handoff `skillFeedback.deviations[1]` says the call returned `Skill \"ts-worker\" not found`."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Pass. The feature implementation satisfies the env-check guidance requirements for Node.js and network failures, preserves the critical-check-only continue gating after Git removal, and does not introduce reviewable code issues in the inspected diff."
+}

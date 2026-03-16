@@ -1,0 +1,26 @@
+{
+  "featureId": "ux-install-log-filter",
+  "reviewedAt": "2026-03-16T19:20:46.8837988+08:00",
+  "commitId": "25561e7611eba07c8653a6eba75ea9fd2941d9a5",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass. Commit `25561e7611eba07c8653a6eba75ea9fd2941d9a5` fully covers VAL-UX-002 in the reviewed install path. `src/pages/dashboard.ts:651-670` adds `filterInstallLine()` with the requested npm log handling: it suppresses `npm WARN`, maps `added X packages` and the final success marker to `安装完成 ✓`, translates `EACCES`, `ETIMEOUT`, and `E404` to the required Chinese guidance, and converts generic `npm ERR!` / `npm error` lines to `安装过程出错，请重试或联系支持`. The progress listener now applies that filter before appending to `#install-log` (`src/pages/dashboard.ts:705-709`), and the catch path no longer interpolates raw `${e}` into the UI: it routes errors through `translateInstallError()` (`src/pages/dashboard.ts:675-680`) and escapes the final message before writing to the modal (`src/pages/dashboard.ts:743-745`). The backend still emits the expected install completion/failure events (`src-tauri/src/commands/install.rs:343-347`), so the change is scoped correctly and does not reveal an obvious regression in the reviewed flow.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The worker/bootstrap flow still assumes a repo-local `.factory/services.yaml`, but this workspace does not provide one, so workers have to fall back to mission guidance instead of the documented manifest-based startup path.",
+      "evidence": "This review reproduced `Read` failure on `D:\\TauriCode\\clawKeeper\\.factory\\services.yaml` with ENOENT, and `LS D:\\TauriCode\\clawKeeper\\.factory` shows only `library/` and `validation/`. The reviewed transcript skeleton for session `28c08c88-d93b-4644-b8fe-f4b9b973c63d` also includes the failed `Read` of `.factory/services.yaml`, and the handoff `skillFeedback.deviations` says the worker used mission AGENTS/library guidance because the manifest was missing."
+    },
+    {
+      "area": "skills",
+      "observation": "Mission metadata assigns `skillName: ts-worker` for this feature, but that skill is not available in the shared state, so the worker could not follow the intended skill-specific procedure.",
+      "evidence": "`features.json:547-549` sets `skillName` to `ts-worker`; the reviewed transcript skeleton shows a `Skill` call for `ts-worker` returning `Error: Skill \"ts-worker\" not found`; the handoff `skillFeedback.deviations` records that the implementation was completed manually after the skill lookup failed; and `Glob` searches under both `C:\\Users\\17053\\.factory` and `D:\\TauriCode\\clawKeeper` returned no `**/ts-worker/SKILL.md` file."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed the handoff, transcript skeleton, commit diff, and current source for `ux-install-log-filter`. The feature satisfies the requested install-log filtering and Chinese error-translation behavior for VAL-UX-002 with no blocking code-review issues found; only shared-state gaps around the missing services manifest and unavailable `ts-worker` skill remain."
+}
