@@ -1,6 +1,7 @@
 import { getVersion } from "@tauri-apps/api/app";
 import { invoke } from "@tauri-apps/api/core";
 import { open } from "@tauri-apps/plugin-shell";
+import { escapeHtml } from "./utils";
 
 const CHECK_URL = "https://api.178huyou.com/index.php/api/index/clawver";
 const STORAGE_KEY_LAST_CHECK = "update_last_check_time";
@@ -63,10 +64,10 @@ function showUpdateModal(info: UpdateInfo, currentVersion: string) {
       <div class="modal-body" style="padding:8px 0 16px;line-height:1.7;">
         ${forced ? `<div style="padding:8px 12px;margin-bottom:12px;background:var(--warn-bg);border:1px solid var(--warn-border);border-radius:6px;font-size:12px;color:var(--yellow);line-height:1.5;">此版本为强制更新，请升级后继续使用</div>` : ""}
         <div style="font-size:14px;margin-bottom:10px;">
-          当前版本：<code style="background:var(--code-bg);padding:2px 8px;border-radius:4px;">v${currentVersion}</code>
+          当前版本：<code style="background:var(--code-bg);padding:2px 8px;border-radius:4px;">v${escapeHtml(currentVersion)}</code>
         </div>
         <div style="font-size:14px;margin-bottom:10px;">
-          最新版本：<code style="background:var(--code-bg);padding:2px 8px;border-radius:4px;color:var(--green);">v${info.version}</code>
+          最新版本：<code style="background:var(--code-bg);padding:2px 8px;border-radius:4px;color:var(--green);">v${escapeHtml(info.version)}</code>
         </div>
         ${info.description ? `<div style="font-size:13px;color:var(--text-dim);margin-top:8px;padding:10px 14px;background:var(--code-bg);border-radius:8px;white-space:pre-wrap;">${escapeHtml(info.description)}</div>` : ""}
       </div>
@@ -93,10 +94,6 @@ function showUpdateModal(info: UpdateInfo, currentVersion: string) {
     open(info.downloadUrl);
     if (!forced) close();
   });
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
 export async function checkForUpdates() {

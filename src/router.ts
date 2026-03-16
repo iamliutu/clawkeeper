@@ -1,3 +1,5 @@
+import { escapeHtml } from "./lib/utils";
+
 type RouteLoader = () => Promise<RouteModule>;
 
 interface RouteModule {
@@ -51,7 +53,7 @@ async function loadRoute() {
       mod = await loader();
     } catch (e) {
       if (thisLoad === loadId) {
-        contentEl.innerHTML = `<div style="padding:40px;text-align:center;color:var(--red)">页面加载失败: ${e}</div>`;
+        contentEl.innerHTML = `<div style="padding:40px;text-align:center;color:var(--red)">页面加载失败: ${escapeHtml(String(e))}</div>`;
       }
       return;
     }

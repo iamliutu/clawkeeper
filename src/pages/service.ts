@@ -1,5 +1,6 @@
 import { api, gwApi, type OpenClawStatus, type GatewayInfo } from "../lib/api";
 import { getState, subscribe, refreshState, type GatewayState } from "../lib/gateway-state";
+import { el, escapeHtml } from "../lib/utils";
 
 let status: OpenClawStatus;
 let gatewayInfo: GatewayInfo;
@@ -21,12 +22,6 @@ function syncFromGlobal() {
 
 function isRemote(): boolean {
   return getState().isRemote;
-}
-
-function el(html: string): HTMLElement {
-  const t = document.createElement("template");
-  t.innerHTML = html.trim();
-  return t.content.firstElementChild as HTMLElement;
 }
 
 function getActionsHtml(): string {
@@ -67,6 +62,8 @@ function getDotClass(): string {
 
 function buildPage(): HTMLElement {
   const remote = isRemote();
+  const safeVersion = escapeHtml(status.version || "--");
+  const safeMode = escapeHtml(remote ? "远程模式" : gatewayInfo.mode);
 
   const page = el(`<div>
     <h1 class="page-title">服务管理</h1>
@@ -106,14 +103,14 @@ function buildPage(): HTMLElement {
         <div class="metric-icon">🏷️</div>
         <div class="metric-info">
           <div class="metric-label">版本</div>
-          <div class="metric-value" id="svc-version">${status.version || "--"}</div>
+          <div class="metric-value" id="svc-version">${safeVersion}</div>
         </div>
       </div>
       <div class="service-metric">
         <div class="metric-icon">📂</div>
         <div class="metric-info">
           <div class="metric-label">运行模式</div>
-          <div class="metric-value" id="svc-mode">${remote ? "远程模式" : gatewayInfo.mode}</div>
+          <div class="metric-value" id="svc-mode">${safeMode}</div>
         </div>
       </div>
       <div class="service-metric">
@@ -162,7 +159,7 @@ function bindEvents(page: HTMLElement) {
       if (isRemote() || gwApi.isConnected) {
         const h = await gwApi.health() as Record<string, unknown>;
         const ver = (h?.server as Record<string, unknown>)?.version || h?.version || "未知";
-        healthEl.innerHTML = `<span style="color:var(--green)">● Gateway 运行正常，版本 ${ver}</span>`;
+        healthEl.innerHTML = `<span style="color:var(--green)">● Gateway 运行正常，版本 ${escapeHtml(String(ver))}</span>`;
       } else {
         const s = await api.getOpenClawStatus();
         if (s.running) {
@@ -174,7 +171,7 @@ function bindEvents(page: HTMLElement) {
         }
       }
     } catch (e) {
-      healthEl.innerHTML = `<span style="color:var(--red)">检测失败: ${e}</span>`;
+      healthEl.innerHTML = `<span style="color:var(--red)">检测失败: ${escapeHtml(String(e))}</span>`;
     }
   });
 }
@@ -183,7 +180,7 @@ function showSvcLoading(page: HTMLElement, text: string) {
   const actions = page.querySelector("#svc-actions") as HTMLElement;
   const state = page.querySelector("#svc-state") as HTMLElement;
   const dot = page.querySelector("#svc-dot") as HTMLElement;
-  if (actions) actions.innerHTML = `<button class="btn btn-sm" disabled><span class="spinner"></span> ${text}</button>`;
+  if (actions) actions.innerHTML = `<button class="btn btn-sm" disabled><span class="spinner"></span> ${escapeHtml(text)}</button>`;
   if (state) { state.textContent = text; state.style.color = "var(--yellow)"; }
   if (dot) dot.className = "status-dot yellow";
 }

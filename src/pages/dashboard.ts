@@ -3,6 +3,7 @@ import { renderDropdown, updateDropdownOptions, getDropdownValue, setDropdownVal
 import { navigate } from "../router";
 import { loadProfile, saveProfile, type ConnectionProfile } from "../lib/connection-profile";
 import { getState, subscribe, refreshState, setRemoteMode } from "../lib/gateway-state";
+import { el, escapeHtml } from "../lib/utils";
 
 interface MirrorSource {
   id: string;
@@ -44,12 +45,6 @@ function loadRemoteCreds(): { host: string; port: number; token: string } | null
     const raw = localStorage.getItem(REMOTE_CREDS_KEY);
     return raw ? JSON.parse(raw) : null;
   } catch { return null; }
-}
-
-function el(html: string): HTMLElement {
-  const t = document.createElement("template");
-  t.innerHTML = html.trim();
-  return t.content.firstElementChild as HTMLElement;
 }
 
 let statusLoaded = false;
@@ -138,20 +133,22 @@ function getActionButtons(): string {
 
 function getSubText(): string {
   const profile = loadProfile();
+  const version = escapeHtml(status.version || "未知");
+  const latest = escapeHtml(latestVersion || "未知");
   if (!statusLoaded) return `<span style="color:var(--text-dim)">正在检测 OpenClaw 状态...</span>`;
   if (profile.type === "remote") {
     if (status.running) {
-      return `版本 ${status.version || "未知"}`;
+      return `版本 ${version}`;
     }
     return `不会连接，请先看文档`;
   }
   if (status.installed) {
-    const base = `版本 ${status.version || "未知"}`;
+    const base = `版本 ${version}`;
     if (hasUpgrade() && !status.running) {
-      return `${base} · <span style="color:var(--accent);cursor:pointer;" data-action="upgrade">有新版本 ${latestVersion} 可升级</span>`;
+      return `${base} · <span style="color:var(--accent);cursor:pointer;" data-action="upgrade">有新版本 ${latest} 可升级</span>`;
     }
     if (hasUpgrade() && status.running) {
-      return `${base} · <span style="color:var(--red)">新版本 ${latestVersion} 可用，停止后可升级</span>`;
+      return `${base} · <span style="color:var(--red)">新版本 ${latest} 可用，停止后可升级</span>`;
     }
     return base;
   }
@@ -683,7 +680,7 @@ function showLoading(page: HTMLElement, text: string) {
   const dot = page.querySelector("#status-dot") as HTMLElement;
   const pageInDOM = document.body.contains(page);
   console.log(`[dashboard] showLoading: text="${text}", actionsFound=${!!actions}, valueFound=${!!value}, dotFound=${!!dot}, pageInDOM=${pageInDOM}`);
-  if (actions) actions.innerHTML = `<button class="btn btn-sm" disabled><span class="spinner"></span> ${text}</button>`;
+  if (actions) actions.innerHTML = `<button class="btn btn-sm" disabled><span class="spinner"></span> ${escapeHtml(text)}</button>`;
   if (value) { value.textContent = text; value.style.color = "var(--yellow)"; }
   if (dot) { dot.className = "status-dot yellow"; }
 }
@@ -792,13 +789,16 @@ function showInlineRemoteForm(page: HTMLElement) {
   const existing = card.querySelector("#inline-remote-form");
   if (existing) { existing.remove(); return; }
   const savedCreds = loadRemoteCreds();
+  const savedHost = escapeHtml(savedCreds?.host || "127.0.0.1");
+  const savedPort = savedCreds?.port || 18789;
+  const savedToken = escapeHtml(savedCreds?.token || "");
   const form = el(`<div id="inline-remote-form" style="margin-top:12px;padding-top:12px;border-top:1px solid var(--card-border);">
     <div style="display:flex;gap:8px;align-items:center;">
-      <input id="inline-host" type="text" value="${savedCreds?.host || "127.0.0.1"}" placeholder="IP"
+      <input id="inline-host" type="text" value="${savedHost}" placeholder="IP"
         style="width:110px;padding:5px 8px;border:1px solid var(--card-border);border-radius:4px;background:var(--code-bg);color:var(--text);font-size:12px;font-family:monospace;outline:none;">
-      <input id="inline-port" type="text" value="${savedCreds?.port || 18789}" placeholder="端口"
+      <input id="inline-port" type="text" value="${savedPort}" placeholder="端口"
         style="width:64px;padding:5px 8px;border:1px solid var(--card-border);border-radius:4px;background:var(--code-bg);color:var(--text);font-size:12px;font-family:monospace;outline:none;">
-      <input id="inline-token" type="text" value="${savedCreds?.token || ""}" placeholder="Gateway Token"
+      <input id="inline-token" type="text" value="${savedToken}" placeholder="Gateway Token"
         style="flex:1;padding:5px 8px;border:1px solid var(--card-border);border-radius:4px;background:var(--code-bg);color:var(--text);font-size:12px;font-family:monospace;outline:none;">
       <button class="btn btn-sm btn-blue" id="inline-connect-btn">连接</button>
       <button class="btn btn-sm" id="inline-cancel-btn">✕</button>
@@ -952,7 +952,7 @@ function updateStatusUI(page: HTMLElement) {
   const panelLink = page.querySelector("#panel-link") as HTMLElement;
   if (panelLink) {
     panelLink.innerHTML = status.running
-      ? `<a href="${getPanelUrl()}" target="_blank" style="color:var(--blue);font-size:13px;text-decoration:none;">进入面板</a>`
+      ? `<a href="${escapeHtml(getPanelUrl())}" target="_blank" style="color:var(--blue);font-size:13px;text-decoration:none;">进入面板</a>`
       : "";
   }
 

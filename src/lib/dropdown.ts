@@ -1,3 +1,5 @@
+import { escapeHtml } from "./utils";
+
 export interface DropdownOption {
   value: string;
   label: string;
@@ -63,14 +65,14 @@ export function renderDropdown(cfg: DropdownConfig): string {
   const label = sel ? sel.label : (cfg.placeholder || cfg.options[0]?.label || "");
   const cls = cfg.className ? ` ${cfg.className}` : "";
   const style = cfg.style ? ` style="${cfg.style}"` : "";
-  return `<div class="cdd${cls}" id="${cfg.id}" data-value="${sel?.value ?? cfg.options[0]?.value ?? ""}"${style}>
+  return `<div class="cdd${cls}" id="${escapeHtml(cfg.id)}" data-value="${escapeHtml(sel?.value ?? cfg.options[0]?.value ?? "")}"${style}>
     <div class="cdd-trigger">
-      <span class="cdd-label">${label}</span>
+      <span class="cdd-label">${escapeHtml(label)}</span>
       <svg class="cdd-arrow" width="12" height="12" viewBox="0 0 12 12"><path fill="currentColor" d="M6 8L1 3h10z"/></svg>
     </div>
     <div class="cdd-menu">
       ${cfg.options.map(o =>
-        `<div class="cdd-item${o.value === (sel?.value ?? cfg.options[0]?.value) ? " active" : ""}" data-value="${o.value}">${o.label}</div>`
+        `<div class="cdd-item${o.value === (sel?.value ?? cfg.options[0]?.value) ? " active" : ""}" data-value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</div>`
       ).join("")}
     </div>
   </div>`;
@@ -88,7 +90,7 @@ export function updateDropdownOptions(id: string, options: DropdownOption[], sel
   el.dataset.value = sel?.value ?? "";
   label.textContent = sel?.label ?? "";
   menu.innerHTML = options.map(o =>
-    `<div class="cdd-item${o.value === sel?.value ? " active" : ""}" data-value="${o.value}">${o.label}</div>`
+    `<div class="cdd-item${o.value === sel?.value ? " active" : ""}" data-value="${escapeHtml(o.value)}">${escapeHtml(o.label)}</div>`
   ).join("");
 }
 

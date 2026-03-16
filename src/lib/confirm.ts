@@ -1,3 +1,5 @@
+import { escapeHtml } from "./utils";
+
 /** Custom confirm dialog for Tauri WebView (native confirm() is not supported) */
 export function showConfirm(message: string): Promise<boolean> {
   return new Promise((resolve) => {
@@ -43,8 +45,4 @@ export function showAlert(message: string): Promise<void> {
     overlay.querySelector("[data-role=ok]")!.addEventListener("click", () => { overlay.remove(); resolve(); });
     (overlay.querySelector("[data-role=ok]") as HTMLElement).focus();
   });
-}
-
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }

@@ -4,6 +4,7 @@ import { showConfirm, showAlert } from "../lib/confirm";
 import { loadProfile } from "../lib/connection-profile";
 import { subscribe, getState } from "../lib/gateway-state";
 import { emojiPickerHtml, initEmojiPicker, getEmojiPickerValue } from "../lib/emoji-picker";
+import { el, escapeHtml } from "../lib/utils";
 
 type ConfigAgent = { id?: string; workspace?: string; model?: { primary?: string }; default?: boolean; skills?: string[] };
 type SkillSummary = { name: string; emoji: string; description: string; eligible: boolean };
@@ -52,10 +53,6 @@ function getAgentSkillsCount(agentId: string): [number, number] {
   return perAgentSkills[agentId] || [0, 0];
 }
 
-function escapeHtml(s: string): string {
-  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-}
-
 function renderSkillIcons(agentId: string): string {
   const details = perAgentSkillDetails[agentId];
   if (!details || !details.length) {
@@ -65,7 +62,7 @@ function renderSkillIcons(agentId: string): string {
   const eligible = details.filter(s => s.eligible);
   const notEligible = details.filter(s => !s.eligible);
   const icons = eligible.map(s =>
-    `<span class="skill-icon" title="${escapeHtml(s.name)}&#10;${escapeHtml(s.description)}">${s.emoji}</span>`
+    `<span class="skill-icon" title="${escapeHtml(s.name)}&#10;${escapeHtml(s.description)}">${escapeHtml(s.emoji)}</span>`
   ).join("");
   const suffix = notEligible.length > 0
     ? `<span style="margin-left:6px;font-size:12px;color:var(--text-dim);">（其他 ${notEligible.length} 个不可用）</span>`
@@ -144,32 +141,31 @@ async function loadAgentsViaRpc(): Promise<AgentInfo[]> {
   });
 }
 
-function el(html: string): HTMLElement {
-  const t = document.createElement("template");
-  t.innerHTML = html.trim();
-  return t.content.firstElementChild as HTMLElement;
-}
-
 function buildAgentCard(agent: AgentInfo): string {
   const isDefault = agent.isDefault || agent.id === "main";
   const name = agent.identityName ? agent.identityName.split(",")[0].trim() : "";
   const emoji = agent.identityEmoji || "";
   const displayTitle = emoji ? `${emoji} ${agent.id}` : agent.id;
+  const safeId = escapeHtml(agent.id);
+  const safeName = escapeHtml(name);
+  const safeDisplayTitle = escapeHtml(displayTitle);
+  const safeWorkspace = escapeHtml(agent.workspace || "");
+  const safeModel = escapeHtml(agent.model || "未设置");
 
-  return `<div class="agent-card" data-id="${agent.id}">
+  return `<div class="agent-card" data-id="${safeId}">
     <div class="agent-card-header">
       <div style="display:flex;align-items:center;gap:8px;">
-        <span class="agent-name">${name}（${displayTitle}）</span>
+        <span class="agent-name">${safeName}（${safeDisplayTitle}）</span>
         ${isDefault ? '<span class="agent-badge">默认</span>' : ""}
       </div>
       <div style="display:flex;gap:6px;">
-        <button class="btn btn-sm" data-action="edit" data-id="${agent.id}">✏️ 编辑</button>
-        ${agent.workspace && loadProfile().type !== "remote" ? `<button class="btn btn-sm" data-action="open-workspace" data-id="${agent.id}" data-path="${agent.workspace}">📂 工作区</button>` : ""}
-        ${!isDefault ? `<button class="btn btn-sm" style="color:var(--red);" data-action="delete" data-id="${agent.id}">🗑️ 删除</button>` : ""}
+        <button class="btn btn-sm" data-action="edit" data-id="${safeId}">✏️ 编辑</button>
+        ${agent.workspace && loadProfile().type !== "remote" ? `<button class="btn btn-sm" data-action="open-workspace" data-id="${safeId}" data-path="${safeWorkspace}">📂 工作区</button>` : ""}
+        ${!isDefault ? `<button class="btn btn-sm" style="color:var(--red);" data-action="delete" data-id="${safeId}">🗑️ 删除</button>` : ""}
       </div>
     </div>
-    <div class="agent-info">模型：${agent.model || "未设置"}</div>
-    <div class="agent-info" data-skills-for="${agent.id}">${renderSkillIcons(agent.id)}</div>
+    <div class="agent-info">模型：${safeModel}</div>
+    <div class="agent-info" data-skills-for="${safeId}">${renderSkillIcons(agent.id)}</div>
 
   </div>`;
 }
@@ -286,13 +282,13 @@ function buildPage(): HTMLElement {
 
 function fieldRow(label: string, content: string): string {
   return `<div style="margin-bottom:12px;">
-    <label style="font-size:13px;color:var(--text-dim);display:block;margin-bottom:4px;">${label}</label>
+    <label style="font-size:13px;color:var(--text-dim);display:block;margin-bottom:4px;">${escapeHtml(label)}</label>
     ${content}
   </div>`;
 }
 
 function inputHtml(id: string, placeholder: string, value = "", extra = ""): string {
-  return `<input id="${id}" type="text" placeholder="${placeholder}" value="${value}"
+  return `<input id="${escapeHtml(id)}" type="text" placeholder="${escapeHtml(placeholder)}" value="${escapeHtml(value)}"
     style="width:100%;padding:8px 12px;border:1px solid var(--card-border);border-radius:6px;background:var(--code-bg);color:var(--text);font-size:14px;outline:none;" ${extra}>`;
 }
 
@@ -407,7 +403,7 @@ async function openEditModal(page: HTMLElement, agentId: string) {
   }
 
   fields.push(fieldRow("工作区",
-    `<div style="padding:8px 12px;border:1px solid var(--card-border);border-radius:6px;background:var(--code-bg);color:var(--text-dim);font-size:13px;font-family:monospace;">${agent.workspace || "未设置"}</div>
+    `<div style="padding:8px 12px;border:1px solid var(--card-border);border-radius:6px;background:var(--code-bg);color:var(--text-dim);font-size:13px;font-family:monospace;">${escapeHtml(agent.workspace || "未设置")}</div>
      <div style="font-size:11px;color:var(--text-dim);margin-top:4px;">工作区路径创建时指定，不可修改</div>`
   ));
 

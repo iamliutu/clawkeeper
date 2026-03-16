@@ -4,6 +4,7 @@ import { showConfirm, showAlert } from "../lib/confirm";
 import { renderModelsSection, cleanupModels } from "./models";
 import { loadProfile } from "../lib/connection-profile";
 import { getState, subscribe, refreshState } from "../lib/gateway-state";
+import { el, escapeHtml } from "../lib/utils";
 
 let status: OpenClawStatus;
 let gwInfo: GatewayInfo;
@@ -135,14 +136,14 @@ function markDirty() {
   }
 }
 
-function el(html: string): HTMLElement {
-  const t = document.createElement("template");
-  t.innerHTML = html.trim();
-  return t.content.firstElementChild as HTMLElement;
-}
-
 function getPackageName(): string {
   return "openclaw";
+}
+
+function getOpenclawInfoHtml(): string {
+  return status.installed
+    ? `${escapeHtml(getPackageName())}<span>版本 ${escapeHtml(status.version || "未知")}</span>`
+    : `OpenClaw<span>未安装</span>`;
 }
 
 function maskToken(token: string | null): string {
@@ -194,28 +195,31 @@ function buildChannelCard(chKey: string, chConf: ChannelConfig): string {
 
   const pluginName = typeDef?.plugin;
   const pluginInstalled = pluginName ? pluginStatus[pluginName] : true;
+  const safeChannelKey = escapeHtml(chKey);
+  const safeLabel = escapeHtml(label);
+  const safePluginName = escapeHtml(pluginName || "");
   const pluginBadge = pluginName
     ? (pluginInstalled === true
       ? `<span style="font-size:11px;padding:1px 8px;border-radius:4px;background:rgba(76,175,80,0.12);color:var(--green);">插件已安装</span>`
       : pluginInstalled === false
         ? `<span style="font-size:11px;padding:1px 8px;border-radius:4px;background:rgba(255,100,100,0.12);color:var(--red);">插件未安装</span>`
-        : `<span style="font-size:11px;color:var(--text-dim);">插件: ${pluginName}</span>`)
+        : `<span style="font-size:11px;color:var(--text-dim);">插件: ${safePluginName}</span>`)
     : "";
 
-  return `<div class="setting-row" data-ch-key="${chKey}" style="flex-direction:column;align-items:stretch;gap:10px;">
+  return `<div class="setting-row" data-ch-key="${safeChannelKey}" style="flex-direction:column;align-items:stretch;gap:10px;">
     <div style="display:flex;justify-content:space-between;align-items:center;">
       <div style="display:flex;align-items:center;gap:8px;">
-        <span style="font-size:14px;font-weight:600;">${label}</span>
+        <span style="font-size:14px;font-weight:600;">${safeLabel}</span>
         <span style="font-size:11px;padding:1px 8px;border-radius:4px;background:${enabled ? "rgba(76,175,80,0.15)" : "rgba(255,255,255,0.06)"};color:${enabled ? "var(--green)" : "var(--text-dim)"};">${enabled ? "已启用" : "已禁用"}</span>
         ${hasCredentials ? '<span style="font-size:11px;padding:1px 8px;border-radius:4px;background:rgba(100,100,255,0.12);color:var(--blue);">已配置</span>' : '<span style="font-size:11px;padding:1px 8px;border-radius:4px;background:rgba(255,200,0,0.12);color:var(--yellow);">待配置</span>'}
         ${pluginBadge}
       </div>
       <div style="display:flex;gap:6px;align-items:center;">
-        ${pluginName && !pluginInstalled ? `<button class="btn btn-sm btn-green" data-ch-action="install-plugin" data-ch-key="${chKey}">安装插件</button>` : ""}
-        <button class="btn btn-sm" data-ch-action="members" data-ch-key="${chKey}">成员列表</button>
-        <button class="btn btn-sm" data-ch-action="toggle" data-ch-key="${chKey}">${enabled ? "禁用" : "启用"}</button>
-        <button class="btn btn-sm" data-ch-action="edit" data-ch-key="${chKey}">配置</button>
-        <button class="btn btn-sm" style="color:var(--red);" data-ch-action="delete" data-ch-key="${chKey}">移除</button>
+        ${pluginName && !pluginInstalled ? `<button class="btn btn-sm btn-green" data-ch-action="install-plugin" data-ch-key="${safeChannelKey}">安装插件</button>` : ""}
+        <button class="btn btn-sm" data-ch-action="members" data-ch-key="${safeChannelKey}">成员列表</button>
+        <button class="btn btn-sm" data-ch-action="toggle" data-ch-key="${safeChannelKey}">${enabled ? "禁用" : "启用"}</button>
+        <button class="btn btn-sm" data-ch-action="edit" data-ch-key="${safeChannelKey}">配置</button>
+        <button class="btn btn-sm" style="color:var(--red);" data-ch-action="delete" data-ch-key="${safeChannelKey}">移除</button>
       </div>
     </div>
   </div>`;
@@ -256,6 +260,7 @@ function buildPage(): HTMLElement {
       ? '<span style="font-size:11px;padding:1px 8px;border-radius:4px;background:rgba(255,200,0,0.12);color:var(--yellow);">远程模式不可用</span>'
       : '<span style="font-size:11px;padding:1px 8px;border-radius:4px;background:rgba(255,200,0,0.12);color:var(--yellow);">请先停止 Gateway</span>')
     : "";
+  const safeConfigPath = escapeHtml(gwInfo.config_path || "~/.openclaw/openclaw.json");
 
   const page = el(`<div style="padding-bottom:60px;">
     <h1 class="page-title">设置</h1>
@@ -380,7 +385,7 @@ function buildPage(): HTMLElement {
       <div class="settings-title" style="display:flex;align-items:center;gap:8px;">配置文件${localDisTag}</div>
       <div class="settings-group">
         <div class="setting-row">
-          <div class="setting-label">openclaw.json<span id="config-path">${gwInfo.config_path || "~/.openclaw/openclaw.json"}</span></div>
+          <div class="setting-label">openclaw.json<span id="config-path">${safeConfigPath}</span></div>
           <div class="setting-value">
             <button class="btn btn-sm" id="btn-open-config">打开目录</button>
           </div>
@@ -396,12 +401,7 @@ function buildPage(): HTMLElement {
       </div>
       <div class="settings-group">
         <div class="setting-row">
-          <div class="setting-label" id="settings-openclaw-info">
-            ${status.installed
-              ? `${getPackageName()}<span>版本 ${status.version || "未知"}</span>`
-              : `OpenClaw<span>未安装</span>`
-            }
-          </div>
+          <div class="setting-label" id="settings-openclaw-info">${getOpenclawInfoHtml()}</div>
           <div class="setting-value" id="settings-openclaw-actions">
             ${status.installed
               ? `<button class="btn btn-sm" style="color:var(--red);border-color:var(--warn-border);" id="btn-uninstall">卸载</button>`
@@ -674,20 +674,21 @@ function openChannelEditModal(page: HTMLElement, chKey: string, isNew: boolean) 
 
   (page.querySelector("#channel-edit-title") as HTMLElement).textContent = isNew ? `添加${label}通道` : `配置${label}通道`;
 
+  let html = "";
   const fields = typeDef?.fields || [];
   const body = page.querySelector("#channel-edit-body") as HTMLElement;
 
-  let html = "";
   if (typeDef?.plugin) {
+    const safePluginName = escapeHtml(typeDef.plugin);
     const installed = pluginStatus[typeDef.plugin];
     if (installed) {
       html += `<div style="padding:10px 14px;margin-bottom:14px;background:rgba(76,175,80,0.08);border:1px solid rgba(76,175,80,0.2);border-radius:8px;font-size:12px;color:var(--green);line-height:1.5;">
-        ✓ 插件 <code style="background:var(--code-bg);padding:1px 6px;border-radius:3px;">${typeDef.plugin}</code> 已安装
+        ✓ 插件 <code style="background:var(--code-bg);padding:1px 6px;border-radius:3px;">${safePluginName}</code> 已安装
       </div>`;
     } else {
       html += `<div id="ch-edit-plugin-hint" style="padding:10px 14px;margin-bottom:14px;background:rgba(255,200,0,0.08);border:1px solid rgba(255,200,0,0.2);border-radius:8px;font-size:12px;color:var(--yellow);line-height:1.5;">
-        需要先安装插件: <code style="background:var(--code-bg);padding:1px 6px;border-radius:3px;">${typeDef.plugin}</code>
-        <button class="btn btn-sm btn-green" id="ch-edit-install-plugin" data-plugin="${typeDef.plugin}" style="margin-left:10px;font-size:11px;padding:2px 10px;">安装插件</button>
+        需要先安装插件: <code style="background:var(--code-bg);padding:1px 6px;border-radius:3px;">${safePluginName}</code>
+        <button class="btn btn-sm btn-green" id="ch-edit-install-plugin" data-plugin="${safePluginName}" style="margin-left:10px;font-size:11px;padding:2px 10px;">安装插件</button>
       </div>`;
     }
   }
@@ -695,8 +696,8 @@ function openChannelEditModal(page: HTMLElement, chKey: string, isNew: boolean) 
   for (const field of fields) {
     const val = (mainAccount[field.key] as string) || (existing[field.key] as string) || "";
     html += `<div style="margin-bottom:12px;">
-      <label style="font-size:13px;color:var(--text-dim);display:block;margin-bottom:4px;">${field.label}</label>
-      <input class="ch-field-input" data-field="${field.key}" type="${field.secret ? "password" : "text"}" value="${val.replace(/"/g, "&quot;")}" placeholder="${field.placeholder}"
+      <label style="font-size:13px;color:var(--text-dim);display:block;margin-bottom:4px;">${escapeHtml(field.label)}</label>
+      <input class="ch-field-input" data-field="${escapeHtml(field.key)}" type="${field.secret ? "password" : "text"}" value="${escapeHtml(val)}" placeholder="${escapeHtml(field.placeholder)}"
         style="width:100%;padding:8px 12px;border:1px solid var(--card-border);border-radius:6px;background:var(--code-bg);color:var(--text);font-size:14px;outline:none;font-family:monospace;">
     </div>`;
   }
@@ -839,24 +840,29 @@ async function openChannelMembersModal(page: HTMLElement, chKey: string) {
       return;
     }
     bodyEl.innerHTML = members.map(m => {
+      const safeName = escapeHtml(m.name);
+      const safeId = escapeHtml(m.id);
+      const safeCode = escapeHtml(m.code || "");
+      const safeAccountId = m.accountId ? escapeHtml(m.accountId) : "";
+      const safeChannelKey = escapeHtml(chKey);
       const statusBadge = m.approved
         ? `<span style="font-size:11px;padding:1px 8px;border-radius:4px;background:rgba(76,175,80,0.15);color:var(--green);">已通过</span>`
         : `<span style="font-size:11px;padding:1px 8px;border-radius:4px;background:rgba(255,200,0,0.12);color:var(--yellow);">待批准</span>`;
       const approveBtn = m.approved
         ? ""
-        : `<button class="btn btn-sm btn-green" data-member-approve="${m.code}" data-member-ch="${chKey}">通过</button>`;
-      const accountTag = m.accountId ? `<span style="font-size:11px;color:var(--text-dim);">${m.accountId}</span>` : "";
+        : `<button class="btn btn-sm btn-green" data-member-approve="${safeCode}" data-member-ch="${safeChannelKey}">通过</button>`;
+      const accountTag = m.accountId ? `<span style="font-size:11px;color:var(--text-dim);">${safeAccountId}</span>` : "";
       return `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--card-border);">
         <div style="display:flex;flex-direction:column;gap:4px;">
           <div style="display:flex;align-items:center;gap:6px;">
-            <span style="font-size:14px;font-weight:500;">${m.name}</span>
+            <span style="font-size:14px;font-weight:500;">${safeName}</span>
             ${accountTag}
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
           ${statusBadge}
           ${approveBtn}
-          <button class="btn btn-sm" style="color:var(--red);" data-member-remove="${m.id}" data-member-ch="${chKey}">移除</button>
+          <button class="btn btn-sm" style="color:var(--red);" data-member-remove="${safeId}" data-member-ch="${safeChannelKey}">移除</button>
         </div>
       </div>`;
     }).join("");
@@ -893,7 +899,7 @@ async function openChannelMembersModal(page: HTMLElement, chKey: string) {
       });
     });
   } catch (e) {
-    bodyEl.innerHTML = `<div style="text-align:center;padding:20px;color:var(--red);">加载失败: ${e}</div>`;
+    bodyEl.innerHTML = `<div style="text-align:center;padding:20px;color:var(--red);">加载失败: ${escapeHtml(String(e))}</div>`;
   }
 }
 
@@ -1127,9 +1133,7 @@ async function refreshOpenclawInfo(page: HTMLElement) {
   const infoEl = page.querySelector("#settings-openclaw-info") as HTMLElement;
   const actionsEl = page.querySelector("#settings-openclaw-actions") as HTMLElement;
   if (infoEl) {
-    infoEl.innerHTML = status.installed
-      ? `${getPackageName()}<span>版本 ${status.version || "未知"}</span>`
-      : `OpenClaw<span>未安装</span>`;
+    infoEl.innerHTML = getOpenclawInfoHtml();
   }
   if (actionsEl) {
     actionsEl.innerHTML = status.installed

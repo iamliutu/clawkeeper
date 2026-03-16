@@ -1,6 +1,7 @@
 import { api, gwApi } from "../lib/api";
 import { renderDropdown, getDropdownValue, setDropdownValue } from "../lib/dropdown";
 import { showConfirm, showAlert } from "../lib/confirm";
+import { el, escapeHtml } from "../lib/utils";
 
 
 
@@ -45,12 +46,6 @@ interface PageState {
 
 let _saveTimer: ReturnType<typeof setTimeout> | null = null;
 let _originalProviderKeys: string[] = [];
-
-function el(html: string): HTMLElement {
-  const t = document.createElement("template");
-  t.innerHTML = html.trim();
-  return t.content.firstElementChild as HTMLElement;
-}
 
 function getApiTypeLabel(apiType: string): string {
   return API_TYPES.find(t => t.value === apiType)?.label || apiType || "未知";
@@ -347,6 +342,8 @@ function renderDefaultBar(page: HTMLElement, state: PageState) {
   const primary = getCurrentPrimary(state.config);
   const allModels = collectAllModels(state.config);
   const fallbacks = allModels.filter(m => m.full !== primary).map(m => m.full);
+  const safePrimary = primary ? escapeHtml(primary.split("/").slice(1).join("/")) : "未配置";
+  const safeActiveKey = escapeHtml(activeKey);
 
   bar.innerHTML = `
     <div style="margin-bottom:16px;padding:14px 16px;background:var(--card-bg);border:1px solid var(--card-border);border-top:none;border-radius:0 0 8px 8px;margin-top:-1px;">
@@ -354,18 +351,18 @@ function renderDefaultBar(page: HTMLElement, state: PageState) {
       <!-- Primary + fallbacks -->
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
         <span style="font-size:13px;color:var(--text-dim);">主模型：</span>
-        <code style="font-size:13px;color:${primary ? "var(--green)" : "var(--red)"};">${primary ? primary.split("/").slice(1).join("/") : "未配置"}</code>
+        <code style="font-size:13px;color:${primary ? "var(--green)" : "var(--red)"};">${safePrimary}</code>
       </div>
       ${fallbacks.length ? `<div style="font-size:12px;color:var(--text-dim);line-height:1.6;">
-        <span>备选：</span>${fallbacks.map(f => `<code style="background:var(--code-bg);padding:1px 6px;border-radius:3px;font-size:11px;margin:2px 2px;">${f.split("/").slice(1).join("/")}</code>`).join(" ")}
+        <span>备选：</span>${fallbacks.map(f => `<code style="background:var(--code-bg);padding:1px 6px;border-radius:3px;font-size:11px;margin:2px 2px;">${escapeHtml(f.split("/").slice(1).join("/"))}</code>`).join(" ")}
       </div>` : ""}` : ""}
       <!-- Actions row -->
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
         <div style="font-size:11px;color:var(--text-dim);">${allModels.length ? "主模型不可用时，系统会自动切换到备选模型" : "暂无模型，请获取模型列表"}</div>
         <div style="display:flex;gap:6px;align-items:center;">
-          <button class="btn btn-sm" data-action="edit-provider" data-key="${activeKey}">编辑</button>
-          <button class="btn btn-sm" data-action="fetch-models" data-key="${activeKey}">获取模型列表</button>
-          <button class="btn btn-sm" style="color:var(--red);" data-action="delete-provider" data-key="${activeKey}">删除</button>
+          <button class="btn btn-sm" data-action="edit-provider" data-key="${safeActiveKey}">编辑</button>
+          <button class="btn btn-sm" data-action="fetch-models" data-key="${safeActiveKey}">获取模型列表</button>
+          <button class="btn btn-sm" style="color:var(--red);" data-action="delete-provider" data-key="${safeActiveKey}">删除</button>
           ${models.length ? `<button class="btn btn-sm" id="btn-toggle-models" style="min-width:70px;">${state.expanded ? "收起模型 ▲" : "展开模型 ▼"}</button>` : ""}
         </div>
       </div>
@@ -409,7 +406,7 @@ function renderProviders(page: HTMLElement, state: PageState) {
   // Tabs
   const tabs = keys.map(key => {
     const isActive = key === activeKey;
-    return `<button class="provider-tab" data-tab-key="${key}" style="padding:7px 16px;font-size:13px;cursor:pointer;white-space:nowrap;position:relative;bottom:-1px;border:1px solid ${isActive ? "var(--card-border)" : "transparent"};border-bottom:1px solid ${isActive ? "var(--card-bg)" : "var(--card-border)"};border-radius:${isActive ? "6px 6px 0 0" : "0"};background:${isActive ? "var(--card-bg)" : "transparent"};color:${isActive ? "var(--text)" : "var(--text-dim)"};font-weight:${isActive ? "600" : "400"};">${key}</button>`;
+    return `<button class="provider-tab" data-tab-key="${escapeHtml(key)}" style="padding:7px 16px;font-size:13px;cursor:pointer;white-space:nowrap;position:relative;bottom:-1px;border:1px solid ${isActive ? "var(--card-border)" : "transparent"};border-bottom:1px solid ${isActive ? "var(--card-bg)" : "var(--card-border)"};border-radius:${isActive ? "6px 6px 0 0" : "0"};background:${isActive ? "var(--card-bg)" : "transparent"};color:${isActive ? "var(--text)" : "var(--text-dim)"};font-weight:${isActive ? "600" : "400"};">${escapeHtml(key)}</button>`;
   }).join("");
   tabsEl.innerHTML = `<div style="display:flex;gap:0;border-bottom:1px solid var(--card-border);">${tabs}</div>`;
 
@@ -434,9 +431,12 @@ function renderProviders(page: HTMLElement, state: PageState) {
     : `<div style="display:flex;flex-direction:column;gap:8px;">${models.map(m => {
         const full = `${activeKey}/${m.id}`;
         const isPrimary = full === primary;
+        const safeModelId = escapeHtml(m.id);
+        const safeFull = escapeHtml(full);
+        const safeActiveKey = escapeHtml(activeKey);
         let testTag = "";
         if (m.testStatus === "fail") {
-          testTag = `<span style="font-size:11px;padding:1px 6px;border-radius:4px;background:rgba(255,60,60,0.15);color:var(--red);" title="${(m.testError || "").replace(/"/g, "&quot;")}">不可用</span>`;
+          testTag = `<span style="font-size:11px;padding:1px 6px;border-radius:4px;background:rgba(255,60,60,0.15);color:var(--red);" title="${escapeHtml(m.testError || "")}">不可用</span>`;
         } else if (m.latency != null) {
           const color = m.latency < 3000 ? "var(--green)" : m.latency < 8000 ? "var(--yellow)" : "var(--red)";
           testTag = `<span style="font-size:11px;padding:1px 6px;border-radius:4px;background:rgba(255,255,255,0.06);color:${color};">${(m.latency / 1000).toFixed(1)}s</span>`;
@@ -447,17 +447,17 @@ function renderProviders(page: HTMLElement, state: PageState) {
         if (testTag) tags.push(testTag);
         const meta: string[] = [];
         if (m.contextWindow) meta.push((m.contextWindow / 1000) + "K 上下文");
-        return `<div data-model-id="${m.id}" data-full="${full}" style="display:flex;align-items:flex-start;justify-content:space-between;padding:10px 14px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:6px;border-left:3px solid ${isPrimary ? "var(--green)" : "transparent"};${isPrimary ? "background:rgba(76,175,80,0.06);" : ""}">
+        return `<div data-model-id="${safeModelId}" data-full="${safeFull}" style="display:flex;align-items:flex-start;justify-content:space-between;padding:10px 14px;background:var(--card-bg);border:1px solid var(--card-border);border-radius:6px;border-left:3px solid ${isPrimary ? "var(--green)" : "transparent"};${isPrimary ? "background:rgba(76,175,80,0.06);" : ""}">
           <div style="flex:1;min-width:0;">
-            <div style="font-size:14px;font-weight:500;font-family:monospace;">${m.id}</div>
+            <div style="font-size:14px;font-weight:500;font-family:monospace;">${safeModelId}</div>
             ${tags.length ? `<div style="display:flex;gap:4px;flex-wrap:wrap;margin-top:6px;">${tags.join("")}</div>` : ""}
             ${meta.length ? `<div style="font-size:12px;color:var(--text-dim);margin-top:4px;">${meta.join(" · ")}</div>` : ""}
           </div>
           <div style="display:flex;gap:6px;align-items:center;flex-shrink:0;margin-left:12px;">
-            <button class="btn btn-sm" data-action="test-model" data-key="${activeKey}" data-mid="${m.id}">测试</button>
-            ${!isPrimary ? `<button class="btn btn-sm" data-action="set-primary" data-key="${activeKey}" data-full="${full}">设为主模型</button>` : ""}
-            <button class="btn btn-sm" data-action="edit-model" data-key="${activeKey}" data-mid="${m.id}">编辑</button>
-            <button class="btn btn-sm" style="color:var(--red);" data-action="delete-model" data-key="${activeKey}" data-mid="${m.id}">删除</button>
+            <button class="btn btn-sm" data-action="test-model" data-key="${safeActiveKey}" data-mid="${safeModelId}">测试</button>
+            ${!isPrimary ? `<button class="btn btn-sm" data-action="set-primary" data-key="${safeActiveKey}" data-full="${safeFull}">设为主模型</button>` : ""}
+            <button class="btn btn-sm" data-action="edit-model" data-key="${safeActiveKey}" data-mid="${safeModelId}">编辑</button>
+            <button class="btn btn-sm" style="color:var(--red);" data-action="delete-model" data-key="${safeActiveKey}" data-mid="${safeModelId}">删除</button>
           </div>
         </div>`;
       }).join("")}</div>`;
@@ -652,9 +652,10 @@ function renderRemoteList(page: HTMLElement, filter: string) {
 
   listEl.innerHTML = filtered.map(id => {
     const exists = _remoteExistingIds.has(id);
+    const safeId = escapeHtml(id);
     return `<label style="display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:4px;cursor:pointer;${exists ? "opacity:0.5;" : ""}">
-      <input type="checkbox" class="remote-cb" data-id="${id}" ${exists ? "disabled" : ""}>
-      <code style="font-size:13px;">${id}</code>
+      <input type="checkbox" class="remote-cb" data-id="${safeId}" ${exists ? "disabled" : ""}>
+      <code style="font-size:13px;">${safeId}</code>
       ${exists ? '<span style="font-size:11px;color:var(--text-dim);">(已添加)</span>' : ""}
     </label>`;
   }).join("");

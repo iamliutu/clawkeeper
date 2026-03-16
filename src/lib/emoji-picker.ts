@@ -1,3 +1,5 @@
+import { escapeHtml } from "./utils";
+
 const EMOJI_CATEGORIES: { label: string; icon: string; emojis: string[] }[] = [
   {
     label: "常用",
@@ -97,23 +99,25 @@ type PickerState = {
 const pickers = new Map<string, PickerState>();
 
 function buildPickerHtml(id: string, value: string, placeholder: string): string {
-  const display = value || `<span style="color:var(--text-dim);font-size:13px;">${placeholder}</span>`;
-  return `<div class="emoji-picker" id="epk-${id}" data-value="${value}">
-    <div class="emoji-picker-input" id="epk-input-${id}">
+  const safeId = escapeHtml(id);
+  const safeValue = escapeHtml(value);
+  const display = value ? escapeHtml(value) : `<span style="color:var(--text-dim);font-size:13px;">${escapeHtml(placeholder)}</span>`;
+  return `<div class="emoji-picker" id="epk-${safeId}" data-value="${safeValue}">
+    <div class="emoji-picker-input" id="epk-input-${safeId}">
       <span class="emoji-picker-display">${display}</span>
       <span class="emoji-picker-arrow">▾</span>
     </div>
-    <div class="emoji-picker-popup" id="epk-popup-${id}">
-      <div class="emoji-picker-tabs" id="epk-tabs-${id}">
+    <div class="emoji-picker-popup" id="epk-popup-${safeId}">
+      <div class="emoji-picker-tabs" id="epk-tabs-${safeId}">
         ${EMOJI_CATEGORIES.map((c, i) =>
-          `<span class="emoji-picker-tab${i === 0 ? " active" : ""}" data-cat="${i}" title="${c.label}">${c.icon}</span>`
+          `<span class="emoji-picker-tab${i === 0 ? " active" : ""}" data-cat="${i}" title="${escapeHtml(c.label)}">${escapeHtml(c.icon)}</span>`
         ).join("")}
       </div>
-      <div class="emoji-picker-grid" id="epk-grid-${id}">
+      <div class="emoji-picker-grid" id="epk-grid-${safeId}">
         ${renderGrid(0)}
       </div>
       <div class="emoji-picker-footer">
-        <button class="emoji-picker-clear" id="epk-clear-${id}">清除</button>
+        <button class="emoji-picker-clear" id="epk-clear-${safeId}">清除</button>
       </div>
     </div>
   </div>`;
@@ -122,7 +126,7 @@ function buildPickerHtml(id: string, value: string, placeholder: string): string
 function renderGrid(catIndex: number): string {
   const cat = EMOJI_CATEGORIES[catIndex];
   if (!cat) return "";
-  return cat.emojis.map(e => `<span class="emoji-picker-cell" data-emoji="${e}">${e}</span>`).join("");
+  return cat.emojis.map(e => `<span class="emoji-picker-cell" data-emoji="${escapeHtml(e)}">${escapeHtml(e)}</span>`).join("");
 }
 
 export function emojiPickerHtml(id: string, placeholder: string, value = ""): string {
