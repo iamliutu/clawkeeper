@@ -4,6 +4,14 @@ import { navigate } from "../router";
 import { loadProfile, saveProfile, type ConnectionProfile } from "../lib/connection-profile";
 import { getState, subscribe, refreshState, setRemoteMode } from "../lib/gateway-state";
 import { el, escapeHtml } from "../lib/utils";
+import {
+  checkTransitionDone,
+  enterTransition,
+  getTransitionPollInterval,
+  resetTransition,
+  type TransitionPhase,
+  type TransitionState,
+} from "../lib/transition";
 
 interface MirrorSource {
   id: string;
@@ -29,11 +37,8 @@ let statusTimer: ReturnType<typeof setInterval> | null = null;
 let upgradeTimer: ReturnType<typeof setInterval> | null = null;
 let unsubState: (() => void) | null = null;
 
-type TransitionPhase = "starting" | "stopping" | "restarting" | null;
 let _transition: TransitionPhase = null;
 let _transitionStart = 0;
-const TRANSITION_TIMEOUT = 10_000;
-const TRANSITION_POLL_INTERVAL = 500;
 const NORMAL_POLL_INTERVAL = 15_000;
 
 const REMOTE_CREDS_KEY = "clawkeeper.remote.creds";
@@ -765,69 +770,32 @@ async function withMinDelay<T>(promise: Promise<T>, ms = 1000): Promise<T> {
   return result;
 }
 
-async function reconnectGatewayWs() {
-  try {
-    const gwInfo = await api.getGatewayInfo();
-    const port = gwInfo.port || 18789;
-    gwApi.connect(`ws://127.0.0.1:${port}`, gwInfo.token || undefined);
-    gwApi.enterFastReconnect();
-  } catch { /* ignore */ }
+function getTransitionState(): TransitionState {
+  return {
+    phase: _transition,
+    startedAt: _transitionStart,
+    reconnectTriggered: _wsReconnectTriggered,
+  };
 }
 
-function enterTransition(phase: NonNullable<TransitionPhase>, page: HTMLElement) {
-  const oldTransition = _transition;
-  _transition = phase;
-  _transitionStart = Date.now();
-  if (phase === "stopping") invalidateAgentCache();
+function applyTransitionState(nextState: TransitionState) {
+  _transition = nextState.phase;
+  _transitionStart = nextState.startedAt;
+  _wsReconnectTriggered = nextState.reconnectTriggered;
+}
 
-  const label = phase === "starting" ? "启动中..." : phase === "stopping" ? "停止中..." : "重启中...";
-  console.log(`[dashboard] enterTransition: ${oldTransition} -> ${phase}, calling showLoading`);
-  showLoading(page, label);
-
-  // Switch timer to fast polling
+function setStatusPolling(page: HTMLElement, interval: number) {
   if (statusTimer) clearInterval(statusTimer);
-  statusTimer = setInterval(() => refreshStatus(page), TRANSITION_POLL_INTERVAL);
+  statusTimer = setInterval(() => refreshStatus(page), interval);
 }
 
 let _wsReconnectTriggered = false;
 
-function checkTransitionDone() {
-  if (!_transition) return;
-  const elapsed = Date.now() - _transitionStart;
-  const wasTransition = _transition;
-  if (_transition === "stopping") {
-    if (!status.running || elapsed >= TRANSITION_TIMEOUT) {
-      _transition = null;
-      _wsReconnectTriggered = false;
-      console.log(`[dashboard] checkTransitionDone: ${wasTransition} -> null (running=${status.running}, elapsed=${elapsed}ms, timeout=${elapsed >= TRANSITION_TIMEOUT})`);
-    } else {
-      console.log(`[dashboard] checkTransitionDone: ${wasTransition} still active (running=${status.running}, elapsed=${elapsed}ms)`);
-    }
-  } else {
-    // starting / restarting: 等进程启动 + WS 连接成功
-    if (status.running && !_wsReconnectTriggered) {
-      _wsReconnectTriggered = true;
-      console.log(`[dashboard] checkTransitionDone: process running, triggering WS reconnect`);
-      reconnectGatewayWs();
-    }
-    if ((status.running && getState().connected) || elapsed >= TRANSITION_TIMEOUT) {
-      _transition = null;
-      _wsReconnectTriggered = false;
-      console.log(`[dashboard] checkTransitionDone: ${wasTransition} -> null (running=${status.running}, connected=${getState().connected}, elapsed=${elapsed}ms, timeout=${elapsed >= TRANSITION_TIMEOUT})`);
-    } else {
-      console.log(`[dashboard] checkTransitionDone: ${wasTransition} still active (running=${status.running}, connected=${getState().connected}, elapsed=${elapsed}ms)`);
-    }
-  }
-}
-
-function resetTimerToNormal(page: HTMLElement) {
-  if (statusTimer) clearInterval(statusTimer);
-  statusTimer = setInterval(() => refreshStatus(page), NORMAL_POLL_INTERVAL);
-}
-
 async function handleStart(page: HTMLElement) {
   console.log(`[dashboard] handleStart called, current transition=${_transition}, running=${status.running}`);
-  enterTransition("starting", page);
+  applyTransitionState(enterTransition("starting"));
+  showLoading(page, "启动中...");
+  setStatusPolling(page, getTransitionPollInterval(_transition, NORMAL_POLL_INTERVAL));
   try {
     await api.startGateway();
     console.log(`[dashboard] handleStart: api.startGateway() resolved`);
@@ -838,7 +806,10 @@ async function handleStart(page: HTMLElement) {
 
 async function handleStop(page: HTMLElement) {
   console.log(`[dashboard] handleStop called, current transition=${_transition}, running=${status.running}`);
-  enterTransition("stopping", page);
+  invalidateAgentCache();
+  applyTransitionState(enterTransition("stopping"));
+  showLoading(page, "停止中...");
+  setStatusPolling(page, getTransitionPollInterval(_transition, NORMAL_POLL_INTERVAL));
   try {
     await api.stopGateway();
     console.log(`[dashboard] handleStop: api.stopGateway() resolved`);
@@ -850,7 +821,9 @@ async function handleStop(page: HTMLElement) {
 
 async function handleRestart(page: HTMLElement) {
   console.log(`[dashboard] handleRestart called, current transition=${_transition}, running=${status.running}`);
-  enterTransition("restarting", page);
+  applyTransitionState(enterTransition("restarting"));
+  showLoading(page, "重启中...");
+  setStatusPolling(page, getTransitionPollInterval(_transition, NORMAL_POLL_INTERVAL));
   try {
     await api.restartGateway();
     console.log(`[dashboard] handleRestart: api.restartGateway() resolved`);
@@ -935,7 +908,7 @@ async function handleDisconnect(page: HTMLElement) {
   setRemoteMode(false);
   rpcEverConnected = false;
   invalidateAgentCache();
-  _transition = null;
+  applyTransitionState(resetTransition());
   await refreshStatus(page);
 }
 
@@ -1105,13 +1078,28 @@ async function refreshStatus(page: HTMLElement) {
       console.warn(`[dashboard] ⚠ refreshStatus: transition changed during refreshState()! ${preTransition} -> ${_transition}`);
     }
     if (_transition) {
-      checkTransitionDone();
+      applyTransitionState(checkTransitionDone(
+        getTransitionState(),
+        { running: status.running, connected: getState().connected },
+        {
+          onReconnect: async () => {
+            try {
+              const gwInfo = await api.getGatewayInfo();
+              const port = gwInfo.port || 18789;
+              gwApi.connect(`ws://127.0.0.1:${port}`, gwInfo.token || undefined);
+              gwApi.enterFastReconnect();
+            } catch {
+              // ignore
+            }
+          },
+        },
+      ));
       if (_transition) {
         console.log(`[dashboard] still in transition ${_transition}, UI locked`);
         return;
       }
       console.log(`[dashboard] transition done, resetting timer`);
-      resetTimerToNormal(page);
+      setStatusPolling(page, getTransitionPollInterval(_transition, NORMAL_POLL_INTERVAL));
     }
     updateStatusUI(page);
   } finally {
@@ -1183,7 +1171,7 @@ export async function render(): Promise<HTMLElement> {
     updateStatusUI(page);
   });
 
-  statusTimer = setInterval(() => refreshStatus(page), NORMAL_POLL_INTERVAL);
+  setStatusPolling(page, NORMAL_POLL_INTERVAL);
   upgradeTimer = setInterval(() => {
     checkForUpgrade().then(() => {
       if (_transition) {
