@@ -648,6 +648,38 @@ async function loadVersions(page: HTMLElement) {
   }
 }
 
+function filterInstallLine(line: string): string | null {
+  const trimmed = line.trim();
+  if (!trimmed) return null;
+
+  const normalized = trimmed.toLowerCase();
+  if (normalized.includes("npm warn")) return null;
+  if (/added\s+\d+\s+packages?/i.test(trimmed)) return "安装完成 ✓";
+  if (trimmed === "✅ 安装完成" || trimmed === "安装完成") return "安装完成 ✓";
+  if (normalized.includes("eacces") || normalized.includes("permission denied")) {
+    return "权限不足，请以管理员身份运行";
+  }
+  if (normalized.includes("etimeout") || normalized.includes("timed out")) {
+    return "下载超时，请检查网络或更换镜像源";
+  }
+  if (normalized.includes("e404")) {
+    return "未找到安装包，请检查镜像源是否正确";
+  }
+  if (normalized.includes("npm err!") || normalized.includes("npm error")) {
+    return "安装过程出错，请重试或联系支持";
+  }
+
+  return trimmed;
+}
+
+function translateInstallError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error ?? "").trim();
+  const translated = filterInstallLine(raw);
+  if (translated) return translated;
+  if (/[\u4e00-\u9fff]/.test(raw)) return raw;
+  return "安装过程出错，请重试或联系支持";
+}
+
 // ===== INSTALL =====
 async function handleInstall(page: HTMLElement) {
   closeModal(page, "version-modal");
@@ -671,8 +703,9 @@ async function handleInstall(page: HTMLElement) {
 
   unlistenInstall?.();
   const unlisten = await api.onInstallProgress((p: InstallProgress) => {
-    if (p.line) {
-      logEl.textContent += p.line + "\n";
+    const filteredLine = filterInstallLine(p.line);
+    if (filteredLine) {
+      logEl.textContent += filteredLine + "\n";
       logEl.scrollTop = logEl.scrollHeight;
     }
     barEl.style.width = `${p.progress}%`;
@@ -708,7 +741,8 @@ async function handleInstall(page: HTMLElement) {
       await refreshStatus(page);
     }
   } catch (e) {
-    statusEl.textContent = `安装出错: ${e}`;
+    const errorMessage = translateInstallError(e);
+    statusEl.innerHTML = escapeHtml(`安装出错：${errorMessage}`);
     statusEl.className = "modal-status error";
     closeBtn.disabled = false;
   }
