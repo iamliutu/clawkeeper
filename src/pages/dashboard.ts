@@ -355,8 +355,6 @@ function bindEvents(page: HTMLElement) {
   // Status card actions (delegated)
   page.querySelector("#status-actions")?.addEventListener("click", (e) => {
     const btn = (e.target as HTMLElement).closest("[data-action]") as HTMLElement | null;
-    const pageInDOM = document.body.contains(page);
-    console.log(`[dashboard] status-actions click: target=${(e.target as HTMLElement).tagName}.${(e.target as HTMLElement).className?.split?.(' ')?.[0] || ''}, btn=${btn?.dataset.action || 'null'}, transition=${_transition}, pageInDOM=${pageInDOM}`);
     if (!btn) return;
     const action = btn.dataset.action;
     if (action === "install") openEnvCheckModal(page);
@@ -758,8 +756,6 @@ function showLoading(page: HTMLElement, text: string) {
   const actions = page.querySelector("#status-actions") as HTMLElement;
   const value = page.querySelector("#status-value") as HTMLElement;
   const dot = page.querySelector("#status-dot") as HTMLElement;
-  const pageInDOM = document.body.contains(page);
-  console.log(`[dashboard] showLoading: text="${text}", actionsFound=${!!actions}, valueFound=${!!value}, dotFound=${!!dot}, pageInDOM=${pageInDOM}`);
   if (actions) actions.innerHTML = `<button class="btn btn-sm" disabled><span class="spinner"></span> ${escapeHtml(text)}</button>`;
   if (value) { value.textContent = text; value.style.color = "var(--yellow)"; }
   if (dot) { dot.className = "status-dot yellow"; }
@@ -792,27 +788,23 @@ function setStatusPolling(page: HTMLElement, interval: number) {
 let _wsReconnectTriggered = false;
 
 async function handleStart(page: HTMLElement) {
-  console.log(`[dashboard] handleStart called, current transition=${_transition}, running=${status.running}`);
   applyTransitionState(enterTransition("starting"));
   showLoading(page, "启动中...");
   setStatusPolling(page, getTransitionPollInterval(_transition, NORMAL_POLL_INTERVAL));
   try {
     await api.startGateway();
-    console.log(`[dashboard] handleStart: api.startGateway() resolved`);
   } catch (e) {
     console.error("启动失败:", e);
   }
 }
 
 async function handleStop(page: HTMLElement) {
-  console.log(`[dashboard] handleStop called, current transition=${_transition}, running=${status.running}`);
   invalidateAgentCache();
   applyTransitionState(enterTransition("stopping"));
   showLoading(page, "停止中...");
   setStatusPolling(page, getTransitionPollInterval(_transition, NORMAL_POLL_INTERVAL));
   try {
     await api.stopGateway();
-    console.log(`[dashboard] handleStop: api.stopGateway() resolved`);
   } catch (e) {
     console.error("停止失败:", e);
   }
@@ -820,13 +812,11 @@ async function handleStop(page: HTMLElement) {
 }
 
 async function handleRestart(page: HTMLElement) {
-  console.log(`[dashboard] handleRestart called, current transition=${_transition}, running=${status.running}`);
   applyTransitionState(enterTransition("restarting"));
   showLoading(page, "重启中...");
   setStatusPolling(page, getTransitionPollInterval(_transition, NORMAL_POLL_INTERVAL));
   try {
     await api.restartGateway();
-    console.log(`[dashboard] handleRestart: api.restartGateway() resolved`);
   } catch (e) {
     console.error("重启失败:", e);
   }
@@ -963,10 +953,6 @@ async function handleUpgrade(page: HTMLElement) {
 }
 
 function updateStatusUI(page: HTMLElement) {
-  console.log(`[dashboard] updateStatusUI called: transition=${_transition}, running=${status.running}, installed=${status.installed}, caller=${new Error().stack?.split('\n')[2]?.trim()}`);
-  if (_transition) {
-    console.warn(`[dashboard] ⚠ updateStatusUI called WHILE transition=${_transition} is active! This may overwrite transition UI.`);
-  }
   const modeBtn = page.querySelector("#mode-toggle-btn") as HTMLElement | null;
   if (modeBtn) {
     const isRemote = loadProfile().type === "remote";
@@ -1055,28 +1041,19 @@ function syncFromGlobal() {
     const provMap = providers?.providers as Record<string, unknown> | undefined;
     const hasProviders = provMap && Object.keys(provMap).length > 0;
     modelConfigured = !!hasProviders;
-    console.log("[dashboard] syncFromGlobal: modelConfigured=", modelConfigured);
-  } else {
-    console.log("[dashboard] syncFromGlobal: config empty or missing, keeping modelConfigured=", modelConfigured);
   }
 }
 
 let _refreshing = false;
 async function refreshStatus(page: HTMLElement) {
   if (_refreshing) {
-    console.log(`[dashboard] refreshStatus: SKIPPED (already refreshing), transition=${_transition}`);
     return;
   }
   _refreshing = true;
   try {
-    const preTransition = _transition;
     await refreshState();
     syncFromGlobal();
     statusLoaded = true;
-    console.log(`[dashboard] refreshStatus: preTransition=${preTransition}, postTransition=${_transition}, running=${status.running}, installed=${status.installed}, connected=${getState().connected}`);
-    if (preTransition !== _transition) {
-      console.warn(`[dashboard] ⚠ refreshStatus: transition changed during refreshState()! ${preTransition} -> ${_transition}`);
-    }
     if (_transition) {
       applyTransitionState(checkTransitionDone(
         getTransitionState(),
@@ -1094,11 +1071,7 @@ async function refreshStatus(page: HTMLElement) {
           },
         },
       ));
-      if (_transition) {
-        console.log(`[dashboard] still in transition ${_transition}, UI locked`);
-        return;
-      }
-      console.log(`[dashboard] transition done, resetting timer`);
+      if (_transition) return;
       setStatusPolling(page, getTransitionPollInterval(_transition, NORMAL_POLL_INTERVAL));
     }
     updateStatusUI(page);
@@ -1135,6 +1108,24 @@ async function checkForUpgrade() {
 
 // ===== MODULE EXPORTS =====
 export async function render(): Promise<HTMLElement> {
+  _transition = null;
+  _transitionStart = 0;
+  _refreshing = false;
+  _wsReconnectTriggered = false;
+  statusLoaded = false;
+  rpcEverConnected = false;
+  agentCache = null;
+  agentCacheTime = 0;
+  selectedMirrorId = null;
+  Object.keys(mirrorLatencies).forEach((key) => delete mirrorLatencies[key]);
+  if (statusTimer) {
+    clearInterval(statusTimer);
+    statusTimer = null;
+  }
+  if (upgradeTimer) {
+    clearInterval(upgradeTimer);
+    upgradeTimer = null;
+  }
   latestVersion = null;
   try {
     const cached = localStorage.getItem(VERSION_CACHE_KEY);
@@ -1150,10 +1141,7 @@ export async function render(): Promise<HTMLElement> {
 
   refreshStatus(page).then(() => {
     checkForUpgrade().then(() => {
-      if (_transition) {
-        console.log(`[dashboard] checkForUpgrade resolved but transition=${_transition}, skipping updateStatusUI`);
-        return;
-      }
+      if (_transition) return;
       updateStatusUI(page);
     });
   });
@@ -1161,11 +1149,7 @@ export async function render(): Promise<HTMLElement> {
   // 订阅全局状态变化（其他页面操作触发的连接/断开）
   unsubState?.();
   unsubState = subscribe(() => {
-    console.log(`[dashboard] subscribe callback: transition=${_transition}, running=${getState().status.running}, connected=${getState().connected}`);
-    if (_transition) {
-      console.log(`[dashboard] subscribe callback: SKIPPED (transition=${_transition})`);
-      return;
-    }
+    if (_transition) return;
     syncFromGlobal();
     statusLoaded = true;
     updateStatusUI(page);
@@ -1174,10 +1158,7 @@ export async function render(): Promise<HTMLElement> {
   setStatusPolling(page, NORMAL_POLL_INTERVAL);
   upgradeTimer = setInterval(() => {
     checkForUpgrade().then(() => {
-      if (_transition) {
-        console.log(`[dashboard] upgradeTimer: checkForUpgrade resolved but transition=${_transition}, skipping updateStatusUI`);
-        return;
-      }
+      if (_transition) return;
       updateStatusUI(page);
     });
   }, 30 * 60 * 1000);
@@ -1186,7 +1167,6 @@ export async function render(): Promise<HTMLElement> {
 }
 
 export function cleanup() {
-  console.log(`[dashboard] cleanup: transition=${_transition}, refreshing=${_refreshing}`);
   if (statusTimer) {
     clearInterval(statusTimer);
     statusTimer = null;

@@ -22,6 +22,16 @@ function resolveHeartbeatIntervalMs(tickIntervalMs?: number): number {
   return Math.min(Math.max(Math.round(tickIntervalMs), MIN_HEARTBEAT_INTERVAL_MS), MAX_HEARTBEAT_INTERVAL_MS);
 }
 
+function getClientPlatform(): string {
+  const uaPlatform = (navigator as Navigator & {
+    userAgentData?: { platform?: string };
+  }).userAgentData?.platform;
+  const legacyPlatform = Reflect.get(navigator, "platform");
+  if (typeof uaPlatform === "string" && uaPlatform) return uaPlatform;
+  if (typeof legacyPlatform === "string" && legacyPlatform) return legacyPlatform;
+  return "unknown";
+}
+
 type DeviceAuthEntry = {
   token: string;
   role: string;
@@ -357,6 +367,7 @@ export class GatewayClient {
     if (isSecureContext && deviceIdentity) {
       const signedAtMs = Date.now();
       const nonce = this.connectNonce ?? "";
+      const clientPlatform = getClientPlatform();
       const payload = buildAuthPayloadV3({
         deviceId: deviceIdentity.deviceId,
         clientId: "openclaw-control-ui",
@@ -366,7 +377,7 @@ export class GatewayClient {
         signedAtMs,
         token: authToken ?? null,
         nonce,
-        platform: navigator.platform ?? "web",
+        platform: clientPlatform,
       });
       const signature = await signDevicePayload(deviceIdentity.privateKey, payload);
       device = {
@@ -385,7 +396,7 @@ export class GatewayClient {
         id: "openclaw-control-ui",
         displayName: "ClawKeeper",
         version: "clawkeeper-1.0",
-        platform: navigator.platform ?? "web",
+        platform: getClientPlatform(),
         mode: "ui",
       },
       role,

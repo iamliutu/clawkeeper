@@ -175,7 +175,6 @@ async function getModelOptions(): Promise<{ value: string; label: string }[]> {
   try {
     const config = gwApi.isConnected ? await gwApi.configGet() : {};
     const providers = (config?.models as Record<string, unknown>)?.providers as Record<string, { models?: { id: string; name?: string }[] }> | undefined;
-    console.log("[agents] getModelOptions: providers=", providers ? Object.keys(providers) : "none");
     if (providers) {
       for (const [pk, pv] of Object.entries(providers)) {
         for (const m of pv.models || []) {
@@ -536,7 +535,12 @@ async function fetchSkillsForAllAgents(page: HTMLElement) {
 export async function render(): Promise<HTMLElement> {
   agents = [];
   perAgentSkills = {};
+  perAgentSkillDetails = {};
   cachedConfig = null;
+  if (refreshTimer) {
+    clearInterval(refreshTimer);
+    refreshTimer = null;
+  }
 
   const page = buildPage();
 
@@ -565,15 +569,11 @@ export async function render(): Promise<HTMLElement> {
 
   // 订阅全局状态变化
   let prevConnected = getState().connected;
-  console.log(`[agents] subscribe init: prevConnected=${prevConnected}`);
   unsubState?.();
   unsubState = subscribe((s) => {
-    console.log(`[agents] subscribe callback: connected=${s.connected}, prevConnected=${prevConnected}, running=${s.status.running}`);
     if (s.connected && !prevConnected) {
-      console.log(`[agents] connected → fetchFreshData`);
       fetchFreshData();
     } else if (!s.connected && prevConnected) {
-      console.log(`[agents] disconnected → show 未连接`);
       const grid = page.querySelector("#agent-grid") as HTMLElement;
       if (grid) grid.innerHTML = '<div style="color:var(--text-dim);padding:20px;text-align:center;">OpenClaw 未连接</div>';
     }

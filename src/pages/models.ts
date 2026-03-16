@@ -149,9 +149,8 @@ async function doAutoSave(state: PageState) {
   _saving = true;
   _pendingSave = false;
   try {
-    if (!state.config) { console.log("[models] autoSave skipped: no config"); return; }
+    if (!state.config) return;
     if (!gwApi.isConnected) {
-      console.log("[models] autoSave skipped: gateway not connected");
       showAlert("OpenClaw 未连接，无法保存");
       return;
     }
@@ -171,12 +170,10 @@ async function doAutoSave(state: PageState) {
       models,
       agents: (toSave as Record<string, unknown>).agents,
     };
-    console.log("[models] autoSave: sending configSet (hot-reload, no restart)", JSON.stringify(patch).slice(0, 500));
     const fullConfig = await gwApi.configGet();
     if (models !== undefined) fullConfig.models = models;
     if (patch.agents !== undefined) fullConfig.agents = patch.agents;
     await gwApi.configSet(fullConfig);
-    console.log("[models] autoSave: configSet done");
   } catch (e) {
     console.error("[models] autoSave failed:", e);
     showAlert(`保存失败: ${e}`);
@@ -564,7 +561,6 @@ async function saveProvider(page: HTMLElement, state: PageState) {
   const providers = models.providers as Record<string, ProviderEntry>;
 
   const isNew = !_editingProviderKey;
-  console.log("[models] saveProvider:", isNew ? "new" : "edit", name, "url=", url, "hasKey=", !!key);
 
   if (_editingProviderKey) {
     const p = providers[_editingProviderKey];
@@ -608,24 +604,21 @@ function promptApiKey(page: HTMLElement): Promise<string | null> {
 
 async function fetchRemoteModels(btn: HTMLElement, page: HTMLElement, state: PageState, providerKey: string, providedApiKey?: string) {
   const provider = getProviders(state.config!)[providerKey];
-  if (!provider) { console.log("[models] fetchRemoteModels: provider not found", providerKey); return; }
+  if (!provider) return;
 
   let apiKey: string | null;
   if (providedApiKey) {
     apiKey = providedApiKey;
   } else {
-    console.log("[models] fetchRemoteModels: prompting apiKey for", providerKey);
     apiKey = await promptApiKey(page);
-    if (!apiKey) { console.log("[models] fetchRemoteModels: user cancelled apiKey input"); return; }
+    if (!apiKey) return;
   }
 
   btn.textContent = "获取中...";
   (btn as HTMLButtonElement).disabled = true;
 
   try {
-    console.log("[models] fetchRemoteModels: calling listRemoteModels baseUrl=", provider.baseUrl);
     const ids = await api.listRemoteModels(provider.baseUrl || "", apiKey);
-    console.log("[models] fetchRemoteModels: got", ids.length, "models");
     btn.textContent = "获取模型列表";
     (btn as HTMLButtonElement).disabled = false;
 
@@ -809,7 +802,6 @@ function bindEvents(page: HTMLElement, state: PageState) {
 // ===== Exports =====
 
 export async function renderModelsSection(existingConfig?: Record<string, unknown>): Promise<HTMLElement> {
-  console.log("[models] renderModelsSection: start, hasExistingConfig=", !!existingConfig, "gwConnected=", gwApi.isConnected);
   const state: PageState = { config: null, activeProvider: null, expanded: false };
   const section = buildSection();
   bindEvents(section, state);
@@ -818,7 +810,6 @@ export async function renderModelsSection(existingConfig?: Record<string, unknow
     state.config = existingConfig || (gwApi.isConnected ? await gwApi.configGet() : {});
     const providers = getProviders(state.config!);
     _originalProviderKeys = Object.keys(providers);
-    console.log("[models] renderModelsSection: providers=", _originalProviderKeys);
   } catch (e) {
     console.error("[models] renderModelsSection: config load failed:", e);
     state.config = {};

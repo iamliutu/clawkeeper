@@ -1205,6 +1205,11 @@ export async function render(): Promise<HTMLElement> {
   tokenVisible = false;
   resetPending();
   channelsConfig = {};
+  pluginStatus = {};
+  _rebuilding = false;
+  _rebuildQueued = false;
+  _localConfigCache = null;
+  _localConfigTs = 0;
   syncFromGlobal();
 
   const page = buildPage();
