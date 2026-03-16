@@ -1,0 +1,62 @@
+{
+  "milestone": "core-fixes",
+  "round": 1,
+  "status": "pass",
+  "validatorsRun": {
+    "test": {
+      "passed": true,
+      "command": "cargo test --manifest-path \"D:\\TauriCode\\clawKeeper\\src-tauri\\Cargo.toml\"",
+      "exitCode": 0
+    },
+    "typecheck": {
+      "passed": true,
+      "command": "cargo check --manifest-path \"D:\\TauriCode\\clawKeeper\\src-tauri\\Cargo.toml\"",
+      "exitCode": 0,
+      "note": "Completed with the pre-existing dead_code warning for openclaw_dir noted in mission guidance."
+    },
+    "frontendBuild": {
+      "passed": true,
+      "command": "pnpm --dir \"D:\\TauriCode\\clawKeeper\" build",
+      "exitCode": 0
+    },
+    "lint": {
+      "passed": null,
+      "command": "not configured in this workspace",
+      "exitCode": null,
+      "note": "The repo still has no repo-local .factory/services.yaml and package.json has no lint script in the core-fixes milestone, so no lint validator exists yet."
+    }
+  },
+  "reviewsSummary": {
+    "total": 4,
+    "passed": 4,
+    "failed": 0,
+    "failedFeatures": []
+  },
+  "blockingIssues": [],
+  "appliedUpdates": [],
+  "suggestedGuidanceUpdates": [
+    {
+      "target": "mission bootstrap / AGENTS.md",
+      "suggestion": "Provision the repo-local bootstrap/shared-state files promised to workers (`.factory/services.yaml`, `.factory/init.sh`, and any required companion entries) or update the mission guidance so workers are not instructed to depend on files that are absent in this workspace.",
+      "evidence": "All four reviewed core-fixes features recorded ENOENT when reading `D:\\TauriCode\\clawKeeper\\.factory\\services.yaml`; the validator also confirmed `D:\\TauriCode\\clawKeeper\\.factory` currently contains only `library/` and `validation/`, so workers repeatedly fell back to mission AGENTS guidance instead of the documented manifest-driven flow.",
+      "isSystemic": true
+    },
+    {
+      "target": "feature skill assignments / shared skills",
+      "suggestion": "Only assign feature `skillName` values that actually exist in shared state, or add the missing worker skills before dispatching work. For this workspace the missing assignments observed were `rust-worker`, `ts-worker`, and `fullstack-worker`.",
+      "evidence": "Core-fixes reviews found unavailable assigned skills across all four implementation features: `core-port-from-config` (`rust-worker`), `core-ws-timeout-heartbeat` and `core-xss-escape-html` (`ts-worker`), and `core-remove-git-check` (`fullstack-worker`). Each review cites transcript/handoff evidence that the worker had to bypass the intended skill-specific procedure because the named skill was absent.",
+      "isSystemic": true
+    }
+  ],
+  "rejectedObservations": [
+    {
+      "observation": "Per-feature reports repeatedly flagged the missing `.factory/services.yaml` bootstrap manifest.",
+      "reason": "duplicate of the single systemic bootstrap/shared-state recommendation above"
+    },
+    {
+      "observation": "Per-feature reports repeatedly flagged unavailable assigned skills individually (`rust-worker`, `ts-worker`, `fullstack-worker`).",
+      "reason": "duplicate of the aggregated skill-assignment recommendation above"
+    }
+  ],
+  "previousRound": null
+}

@@ -1,0 +1,26 @@
+{
+  "featureId": "core-port-from-config",
+  "reviewedAt": "2026-03-16T18:18:12.9114483+08:00",
+  "commitId": "5ec7506297da43d4e897bc0265f9ca590784ef66",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass. Commit `5ec7506297da43d4e897bc0265f9ca590784ef66` implements the feature exactly as requested. `src-tauri/src/commands/gateway.rs:160-172` adds `read_gateway_port_at_path()` / `read_gateway_port_from_config()` on top of the existing JSON5-aware config reader and `DEFAULT_GATEWAY_PORT`; `src-tauri/src/commands/gateway.rs:577-590` now computes `port` only when a Gateway PID exists, so `get_openclaw_status()` returns `None` when the Gateway is not running instead of forcing a port; and `src-tauri/src/commands/gateway.rs:1613-1649` adds regression tests for configured-port, missing-port, and missing-config fallback behavior. A grep over `gateway.rs` shows `18789` only in `DEFAULT_GATEWAY_PORT` and no remaining `Some(18789)`, so VAL-CORE-001 and VAL-CORE-002 are satisfied. The handoff for this feature also records successful `cargo test` and `cargo check` runs.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The workspace is missing the repo-local bootstrap artifacts that the worker startup procedure expects (`.factory/services.yaml` and `.factory/init.sh`), so workers have to fall back to mission AGENTS guidance instead of a manifest-driven flow.",
+      "evidence": "`D:\\TauriCode\\clawKeeper\\.factory` currently lists only `library/` and `validation/`; reading `D:\\TauriCode\\clawKeeper\\.factory\\services.yaml` and `D:\\TauriCode\\clawKeeper\\.factory\\init.sh` during review both returned ENOENT, and the feature handoff `skillFeedback.deviations[0-1]` says the worker had to skip the manifest/init steps because those files were absent."
+    },
+    {
+      "area": "skills",
+      "observation": "Mission metadata assigns this feature to `rust-worker`, but that skill is not present in the workspace, so the worker could not follow the intended skill-specific procedure.",
+      "evidence": "`C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\features.json:428` sets `skillName` to `rust-worker`; reading `D:\\TauriCode\\clawKeeper\\.factory\\skills\\rust-worker\\SKILL.md` returned ENOENT, and the feature handoff `skillFeedback.deviations[2]` records that the required skill was unavailable."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed `core-port-from-config` via the mission record, transcript skeleton, handoff, commit diff, and current `gateway.rs`. The implementation satisfies the feature requirements with no feature-specific defects found; only shared-state gaps around missing bootstrap artifacts and the unavailable assigned skill were noted."
+}

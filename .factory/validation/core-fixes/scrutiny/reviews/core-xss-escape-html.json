@@ -1,0 +1,26 @@
+{
+  "featureId": "core-xss-escape-html",
+  "reviewedAt": "2026-03-16T18:20:11.0239472+08:00",
+  "commitId": "66c21f9e86a05be5f55b13c6ae3871d70bf04a91",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass. The feature fully implements the requested XSS hardening and utility extraction for VAL-CORE-006/007/008 and VAL-CROSS-003. `src/lib/utils.ts:1-12` is now the single shared home for both `escapeHtml` and `el`, with `escapeHtml` covering `& < > \" '` as required. The duplicate local helpers were removed and replaced by imports in the expected consumers (`src/lib/confirm.ts:1-38`, `src/lib/update-checker.ts:1-74`, `src/pages/dashboard.ts:6`, `src/pages/settings.ts:7`, `src/pages/models.ts:4`, `src/pages/agents.ts:7`, `src/pages/service.ts:3`, `src/pages/chat-work.ts:1`, `src/router.ts:1`). The targeted unsafe HTML interpolations are escaped at the concrete hotspots called out by the mission: route-load errors in `src/router.ts:54-56`; version strings, loading button text, saved remote credentials, and panel link URL in `src/pages/dashboard.ts:134-148`, `src/pages/dashboard.ts:673`, `src/pages/dashboard.ts:782-788`, and `src/pages/dashboard.ts:944-945`; package/version info, config path, plugin names, channel field values, member data, and catch-path HTML in `src/pages/settings.ts:143-145`, `src/pages/settings.ts:198-206`, `src/pages/settings.ts:263-404`, `src/pages/settings.ts:682-700`, and `src/pages/settings.ts:842-902`; agent display data and form values in `src/pages/agents.ts:56-68`, `src/pages/agents.ts:144-168`, `src/pages/agents.ts:290-291`, and `src/pages/agents.ts:405-407`; provider/model/test-error/remote-model HTML in `src/pages/models.ts:328-411`, `src/pages/models.ts:437-439`, and `src/pages/models.ts:649-658`; and the shared modal/dropdown/picker helpers in `src/lib/confirm.ts:8-38`, `src/lib/update-checker.ts:61-72`, `src/lib/dropdown.ts:62-75` and `src/lib/dropdown.ts:92-94`, plus `src/lib/emoji-picker.ts:101-129`. Grep evidence also confirms there is exactly one `function escapeHtml` and one `function el(html` definition under `src/`, with no remaining page-local `el` implementation.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The worker/bootstrap procedure still assumes a repo-local `.factory/services.yaml`, but this workspace does not provide one, so workers must fall back to AGENTS guidance instead of the documented manifest flow.",
+      "evidence": "Current review reproduced `Read` failure on `D:\\TauriCode\\clawKeeper\\.factory\\services.yaml` with ENOENT, and `LS D:\\TauriCode\\clawKeeper\\.factory` shows only `library/` and `validation/`. The reviewed transcript skeleton for session `c1b181eb-6995-4d1a-a312-31dff2544d80` also includes the same failed `Read` of `.factory/services.yaml`, and the handoff `skillFeedback.deviations` explicitly says the manifest-driven startup path was unavailable."
+    },
+    {
+      "area": "skills",
+      "observation": "Mission metadata assigns `skillName: ts-worker` for this feature, but that skill is not present in the available shared state, so the worker could not follow the intended skill-specific procedure.",
+      "evidence": "`features.json:494-496` sets `skillName` to `ts-worker`; the reviewed transcript skeleton shows a `Skill` call for `ts-worker` returning `Error: Skill \"ts-worker\" not found`; the handoff `skillFeedback.deviations` records that the worker completed the TypeScript implementation manually after the skill lookup failed; and a `Glob` over `C:\\Users\\17053\\.factory` found no `ts-worker/**/SKILL.md`."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed handoff, transcript skeleton, commit `66c21f9e86a05be5f55b13c6ae3871d70bf04a91`, and the current source for `core-xss-escape-html`. The feature satisfies the required escapeHtml/el extraction and XSS-hardening assertions with no blocking code-review issues found; only shared-state gaps around the missing services manifest and unavailable `ts-worker` skill remain."
+}

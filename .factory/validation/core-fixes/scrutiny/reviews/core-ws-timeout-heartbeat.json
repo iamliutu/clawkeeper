@@ -1,0 +1,26 @@
+{
+  "featureId": "core-ws-timeout-heartbeat",
+  "reviewedAt": "2026-03-16T18:22:15.9309807+08:00",
+  "commitId": "91af9030988be5bb47c279e42c327c74ab51eaa3",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass. Commit `91af9030988be5bb47c279e42c327c74ab51eaa3` satisfies the timeout and heartbeat assertions for `GatewayClient`. Request timeout handling is wired in at `src/lib/gateway-ws.ts:4-21` and `src/lib/gateway-ws.ts:472-493`: every request now gets a default 30s timer (with optional override), timeout rejection uses the required Chinese message `Gateway 响应超时，请检查连接状态`, the timed-out request is removed from `this.pending`, and its timer is cleared before reject. Normal response and connection-teardown cleanup are both covered: `src/lib/gateway-ws.ts:251-261` clears timers inside `flushPending()`, while `src/lib/gateway-ws.ts:456-467` clears the per-request timer before resolving or rejecting on a normal `res` frame, satisfying VAL-CORE-003/004/005. Heartbeat behavior is implemented in `src/lib/gateway-ws.ts:265-317` and activated after a successful `hello-ok` at `src/lib/gateway-ws.ts:410`: the client clamps the heartbeat interval to 15-60s, uses `health` RPC for the probe, stops heartbeat timers in both `stop()` / reconnect paths (`src/lib/gateway-ws.ts:186-194`, `203-216`, `277-285`), and closes the socket on heartbeat timeout or after two consecutive failures so the existing close handler can call `scheduleReconnect()`, satisfying VAL-CORE-009/010. `src/lib/gateway-ws.ts:427-453` calls `touchHeartbeat()` before handling every incoming message, so active traffic pushes out the deadline and prevents unnecessary probes, satisfying VAL-CORE-011. `src/lib/api.ts:283-286` and `src/lib/api.ts:342` correctly expose the optional timeout passthrough used by the heartbeat path. The worker handoff also records a successful `pnpm build`, and I found no feature-specific defects in the current implementation.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The repo-local bootstrap manifest expected by the worker flow is still missing, so this feature had to be implemented and validated via mission guidance rather than the documented `.factory/services.yaml` path.",
+      "evidence": "`D:\\TauriCode\\clawKeeper\\.factory` currently lists validation artifacts but no `services.yaml`, reading `D:\\TauriCode\\clawKeeper\\.factory\\services.yaml` in the reviewed worker flow returned ENOENT, and the handoff for `core-ws-timeout-heartbeat` says the worker fell back to mission AGENTS.md baseline commands because the manifest-driven startup path was unavailable."
+    },
+    {
+      "area": "skills",
+      "observation": "Mission metadata assigns `skillName: ts-worker` for this feature, but that worker skill is not available in shared state, so the implementation proceeded without the intended skill-specific procedure.",
+      "evidence": "`C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\features.json:458-472` assigns `core-ws-timeout-heartbeat` to `ts-worker`; a review-time glob for `C:\\Users\\17053\\.factory\\**\\ts-worker\\**\\SKILL.md` returned no matches; and the feature handoff `skillFeedback.deviations[2]` explicitly records that `ts-worker` was unavailable."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed `core-ws-timeout-heartbeat` against the mission record, transcript skeleton, handoff, commit diff, and current `gateway-ws.ts` / `api.ts`. The request timeout cleanup and heartbeat-triggered reconnect behavior satisfy the targeted validation assertions, so the feature passes; only shared-state gaps around the missing services manifest and unavailable `ts-worker` skill were noted."
+}

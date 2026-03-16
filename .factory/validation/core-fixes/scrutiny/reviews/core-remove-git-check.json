@@ -1,0 +1,26 @@
+{
+  "featureId": "core-remove-git-check",
+  "reviewedAt": "2026-03-16T18:17:13.9153377+08:00",
+  "commitId": "45de27730d102093ead8269d0d395bddf1596919",
+  "transcriptSkeletonReviewed": true,
+  "diffReviewed": true,
+  "status": "pass",
+  "codeReview": {
+    "summary": "Pass. Commit `45de27730d102093ead8269d0d395bddf1596919` removes the Git environment precheck across both layers exactly as the feature requires. `src-tauri/src/commands/env_check.rs` now contains only `check_node`, `check_npm`, and `check_network`; `src-tauri/src/lib.rs:17-20` no longer registers `commands::check_git`; `src/lib/api.ts:56-58` only exposes `checkNode`, `checkNpm`, and `checkNetwork`; and `src/pages/dashboard.ts:224-242` plus `src/pages/dashboard.ts:415-422` show the env-check modal now has only Node.js, npm, and network rows with `totalSteps = preChecks.length + 1`, i.e. 3 checks total. Greps over `src-tauri/` and `src/` found no remaining `check_git`, `checkGit`, or `ec-git` matches, so VAL-CORE-012 and VAL-CORE-013 are satisfied. The handoff for this feature records successful `cargo check` and `pnpm build`, covering VAL-CORE-014.",
+    "issues": []
+  },
+  "sharedStateObservations": [
+    {
+      "area": "services",
+      "observation": "The worker could not follow the documented manifest-driven startup flow because the repo-local `.factory/services.yaml` file does not exist in this workspace.",
+      "evidence": "Reading `D:\\TauriCode\\clawKeeper\\.factory\\services.yaml` during review returned ENOENT, and the feature handoff `skillFeedback.deviations[0]` says the worker fell back to mission AGENTS.md baseline commands because the services manifest was missing."
+    },
+    {
+      "area": "skills",
+      "observation": "Mission metadata assigns this feature to `fullstack-worker`, but that skill was unavailable in the workspace, so the worker had to bypass the expected skill-specific procedure.",
+      "evidence": "`C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\features.json:529` sets `skillName` to `fullstack-worker`; reading `D:\\TauriCode\\clawKeeper\\.factory\\skills\\fullstack-worker\\SKILL.md` returned ENOENT, and the handoff `skillFeedback.deviations[1]` records `Skill not found`."
+    }
+  ],
+  "addressesFailureFrom": null,
+  "summary": "Reviewed the `core-remove-git-check` feature via the mission record, transcript skeleton, handoff, commit diff, and current code. The implementation cleanly removes Git from the Rust env checks and the dashboard env-check UI, with no feature-specific defects found; only shared-state gaps around the missing services manifest and unavailable assigned skill were noted."
+}
