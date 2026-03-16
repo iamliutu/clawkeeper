@@ -1108,6 +1108,8 @@ async function checkForUpgrade() {
 
 // ===== MODULE EXPORTS =====
 export async function render(): Promise<HTMLElement> {
+  gatewayToken = "";
+  modelConfigured = false;
   _transition = null;
   _transitionStart = 0;
   _refreshing = false;

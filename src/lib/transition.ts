@@ -62,7 +62,12 @@ export function checkTransitionDone(
   if (snapshot.running && !reconnectTriggered) {
     reconnectTriggered = true;
     try {
-      void options.onReconnect?.();
+      const reconnectResult = options.onReconnect?.();
+      if (reconnectResult && typeof (reconnectResult as PromiseLike<void>).then === "function") {
+        void Promise.resolve(reconnectResult).catch(() => {
+          // Reconnect errors are handled by the caller's connection flow.
+        });
+      }
     } catch {
       // Reconnect errors are handled by the caller's connection flow.
     }
