@@ -1,0 +1,150 @@
+﻿{
+  "groupId": "core-xss",
+  "testedAt": "2026-03-16T10:42:19.8765780Z",
+  "surface": "repo-cli-validation",
+  "isolation": {
+    "repoRoot": "D:/TauriCode/clawKeeper",
+    "missionDir": "C:/Users/17053/.factory/missions/277fe2ac-a34f-4390-a5d5-fca0681f79df",
+    "allowedPort": 1420,
+    "modifiedSource": false,
+    "extraServicesStarted": false
+  },
+  "toolsUsed": ["Read", "Grep", "Execute"],
+  "commandsRun": [
+    {
+      "command": "Set-Location D:/TauriCode/clawKeeper; pnpm build",
+      "status": "pass",
+      "exitCode": 0,
+      "evidence": "core-fixes/core-xss/pnpm-build.log"
+    }
+  ],
+  "filesInspected": [
+    "src/lib/utils.ts",
+    "src/router.ts",
+    "src/pages/dashboard.ts",
+    "src/pages/settings.ts",
+    "src/pages/agents.ts",
+    "src/pages/models.ts",
+    "src/lib/update-checker.ts",
+    "src/lib/confirm.ts",
+    "src/lib/dropdown.ts",
+    "src/lib/emoji-picker.ts"
+  ],
+  "assertions": [
+    {
+      "id": "VAL-CORE-006",
+      "title": "escapeHtml extracted to shared lib module",
+      "status": "pass",
+      "steps": [
+        {
+          "action": "Inspect src/lib/utils.ts",
+          "expected": "Shared escapeHtml escapes &, <, >, \", and '",
+          "observed": "src/lib/utils.ts:1-7 exports a single escapeHtml that replaces &, <, >, \", and '."
+        },
+        {
+          "action": "Grep for escapeHtml definitions across src/",
+          "expected": "Exactly one definition remains",
+          "observed": "Only src/lib/utils.ts:1 matched."
+        },
+        {
+          "action": "Inspect imports in previous duplicate consumers",
+          "expected": "Consumers import the shared helper",
+          "observed": "router.ts:1, update-checker.ts:4, confirm.ts:1, dashboard.ts:6, settings.ts:7, agents.ts:7, models.ts:4, dropdown.ts:1, emoji-picker.ts:1 import from utils."
+        }
+      ],
+      "evidence": {
+        "artifacts": ["core-fixes/core-xss/inspection-notes.txt", "core-fixes/core-xss/pnpm-build.log"],
+        "files": ["src/lib/utils.ts:1-12", "src/router.ts:1", "src/lib/update-checker.ts:4", "src/lib/confirm.ts:1", "src/pages/dashboard.ts:6", "src/pages/settings.ts:7", "src/pages/agents.ts:7", "src/pages/models.ts:4"],
+        "grep": "Searches for function escapeHtml/export function escapeHtml across src/ returned exactly one match at src/lib/utils.ts:1."
+      },
+      "issues": null
+    },
+    {
+      "id": "VAL-CORE-007",
+      "title": "All innerHTML XSS vulnerabilities fixed",
+      "status": "pass",
+      "steps": [
+        {
+          "action": "Audit router/dashboard/settings/agents/models innerHTML flows",
+          "expected": "External data interpolated into innerHTML is escaped or otherwise safely rendered",
+          "observed": "Escaped flows found at router.ts:56; dashboard.ts:136-151 and 945; settings.ts:198-222, 682-711, 842-866, 902; agents.ts:65, 149-167, 285-291; models.ts:345-365, 409, 434-460, 653-659."
+        },
+        {
+          "action": "Inspect install and error rendering paths",
+          "expected": "Error strings are escaped or not injected through raw innerHTML",
+          "observed": "dashboard.ts:645-657 uses textContent for install errors; settings.ts:902 escapes caught errors before innerHTML; confirm.ts:8-11 and 35-38 escapes showConfirm/showAlert messages used by settings/models/agents."
+        },
+        {
+          "action": "Review global innerHTML interpolation scan",
+          "expected": "No remaining unescaped external string interpolations",
+          "observed": "Remaining interpolations were internal constants, booleans, or numeric values rather than external strings."
+        }
+      ],
+      "evidence": {
+        "artifacts": ["core-fixes/core-xss/inspection-notes.txt"],
+        "files": ["src/router.ts:56", "src/pages/dashboard.ts:136-151", "src/pages/dashboard.ts:645-657", "src/pages/dashboard.ts:781-790", "src/pages/dashboard.ts:945", "src/pages/settings.ts:198-222", "src/pages/settings.ts:682-711", "src/pages/settings.ts:842-866", "src/pages/settings.ts:902", "src/pages/agents.ts:65", "src/pages/agents.ts:149-167", "src/pages/agents.ts:285-291", "src/pages/models.ts:345-365", "src/pages/models.ts:409", "src/pages/models.ts:434-460", "src/pages/models.ts:653-659", "src/lib/confirm.ts:8-11", "src/lib/confirm.ts:35-38"],
+        "grep": "Multiline innerHTML scan across src/ showed the targeted user-controlled fields wrapped with escapeHtml(), and dashboard install failures render through textContent."
+      },
+      "issues": null
+    },
+    {
+      "id": "VAL-CORE-008",
+      "title": "el() helper extracted to shared module",
+      "status": "pass",
+      "steps": [
+        {
+          "action": "Inspect src/lib/utils.ts",
+          "expected": "Shared el(html) helper exists in src/lib",
+          "observed": "src/lib/utils.ts:10-13 exports el(html) using a template element."
+        },
+        {
+          "action": "Grep for el(html) definitions",
+          "expected": "Exactly one shared definition and none in src/pages",
+          "observed": "Only src/lib/utils.ts:10 matched across src/, and src/pages/ had 0 local function el(html) definitions."
+        },
+        {
+          "action": "Confirm pages import the shared helper and build compiles",
+          "expected": "Pages use imports and pnpm build succeeds",
+          "observed": "dashboard.ts:6, settings.ts:7, models.ts:4, agents.ts:7, chat-work.ts:1 import el from ../lib/utils; pnpm build passed."
+        }
+      ],
+      "evidence": {
+        "artifacts": ["core-fixes/core-xss/inspection-notes.txt", "core-fixes/core-xss/pnpm-build.log"],
+        "files": ["src/lib/utils.ts:10-13", "src/pages/dashboard.ts:6", "src/pages/settings.ts:7", "src/pages/models.ts:4", "src/pages/agents.ts:7", "src/pages/chat-work.ts:1"],
+        "grep": "Searches for function el(html) across src/ returned one match at src/lib/utils.ts:10; searches scoped to src/pages/ returned 0 matches."
+      },
+      "issues": null
+    },
+    {
+      "id": "VAL-CROSS-003",
+      "title": "escapeHtml shared module used by all consumers",
+      "status": "pass",
+      "steps": [
+        {
+          "action": "Grep for escapeHtml definitions across entire src/",
+          "expected": "Exactly one shared definition remains",
+          "observed": "Only src/lib/utils.ts:1 defines escapeHtml."
+        },
+        {
+          "action": "Inspect cross-area consumers",
+          "expected": "Core, UX, and quality-related consumers import the shared helper instead of redefining it",
+          "observed": "dashboard/settings/agents/models/router plus update-checker/confirm/dropdown/emoji-picker all import escapeHtml from utils."
+        },
+        {
+          "action": "Run pnpm build after the extraction",
+          "expected": "Shared helper usage still compiles",
+          "observed": "pnpm build completed successfully with exit code 0."
+        }
+      ],
+      "evidence": {
+        "artifacts": ["core-fixes/core-xss/inspection-notes.txt", "core-fixes/core-xss/pnpm-build.log"],
+        "files": ["src/lib/utils.ts:1-12", "src/router.ts:1", "src/pages/dashboard.ts:6", "src/pages/settings.ts:7", "src/pages/agents.ts:7", "src/pages/models.ts:4", "src/lib/update-checker.ts:4", "src/lib/confirm.ts:1", "src/lib/dropdown.ts:1", "src/lib/emoji-picker.ts:1"],
+        "grep": "Definition scan across src/ returned one escapeHtml definition, and import scan showed all remaining consumers use the shared module."
+      },
+      "issues": null
+    }
+  ],
+  "frictions": [],
+  "blockers": [],
+  "summary": "Tested 4 assertions on the repo-cli-validation surface: VAL-CORE-006, VAL-CORE-007, VAL-CORE-008, and VAL-CROSS-003 all passed. pnpm build succeeded, and targeted source inspection confirmed a single shared escapeHtml, a single shared el helper, and escaped innerHTML usage for the affected user-controlled fields."
+}

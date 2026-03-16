@@ -1,0 +1,42 @@
+﻿{
+    "milestone":  "core-fixes",
+    "round":  1,
+    "status":  "pass",
+    "assertionsSummary":  {
+                              "total":  15,
+                              "passed":  15,
+                              "failed":  0,
+                              "blocked":  0
+                          },
+    "passedAssertions":  [
+                             "VAL-CORE-001",
+                             "VAL-CORE-002",
+                             "VAL-CORE-003",
+                             "VAL-CORE-004",
+                             "VAL-CORE-005",
+                             "VAL-CORE-006",
+                             "VAL-CORE-007",
+                             "VAL-CORE-008",
+                             "VAL-CORE-009",
+                             "VAL-CORE-010",
+                             "VAL-CORE-011",
+                             "VAL-CORE-012",
+                             "VAL-CORE-013",
+                             "VAL-CORE-014",
+                             "VAL-CROSS-003"
+                         ],
+    "failedAssertions":  [
+
+                         ],
+    "blockedAssertions":  [
+
+                          ],
+    "appliedUpdates":  [
+                           {
+                               "target":  "user-testing.md",
+                               "description":  "Added core-fixes repo-cli validation notes, including that no services/services.yaml are required and that this round relies on pnpm build, cargo check, and targeted source inspection.",
+                               "source":  "setup"
+                           }
+                       ],
+    "previousRound":  null
+}

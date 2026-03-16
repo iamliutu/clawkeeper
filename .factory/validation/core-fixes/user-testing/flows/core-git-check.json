@@ -1,0 +1,146 @@
+﻿{
+    "groupId":  "core-git-check",
+    "testedAt":  "2026-03-16T10:45:11.7774469Z",
+    "isolation":  {
+                      "repoRoot":  "D:\\TauriCode\\clawKeeper",
+                      "missionDir":  "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df",
+                      "surface":  "repo-cli-validation",
+                      "portPolicy":  "1420 only; no extra services started",
+                      "sourceModified":  false
+                  },
+    "toolsUsed":  [
+                      "PowerShell",
+                      "Read",
+                      "Grep"
+                  ],
+    "commandsRun":  [
+                        {
+                            "command":  "Set-Location \u0027D:\\TauriCode\\clawKeeper\u0027; pnpm build",
+                            "exitCode":  0,
+                            "outcome":  "pass",
+                            "evidenceLog":  "core-fixes/core-git-check/pnpm-build.log"
+                        },
+                        {
+                            "command":  "Set-Location \u0027D:\\TauriCode\\clawKeeper\\src-tauri\u0027; cargo check",
+                            "exitCode":  0,
+                            "outcome":  "pass",
+                            "evidenceLog":  "core-fixes/core-git-check/cargo-check.log",
+                            "notes":  "Cargo emitted the known pre-existing openclaw_dir dead_code warning only."
+                        }
+                    ],
+    "filesInspected":  [
+                           "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\env_check.rs",
+                           "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\mod.rs",
+                           "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\lib.rs",
+                           "D:\\TauriCode\\clawKeeper\\src\\lib\\api.ts",
+                           "D:\\TauriCode\\clawKeeper\\src\\pages\\dashboard.ts"
+                       ],
+    "assertions":  [
+                       {
+                           "id":  "VAL-CORE-012",
+                           "title":  "Git check removed from env_check.rs",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Search src-tauri/ and src/ for check_git/checkGit/ec-git",
+                                             "expected":  "No remaining Git env-check symbols in backend or frontend paths",
+                                             "observed":  "No matches found in D:\\TauriCode\\clawKeeper\\src-tauri or D:\\TauriCode\\clawKeeper\\src."
+                                         },
+                                         {
+                                             "action":  "Inspect src-tauri/src/commands/env_check.rs",
+                                             "expected":  "Only node/npm/network checks remain",
+                                             "observed":  "env_check.rs defines check_node at line 42, check_npm at line 74, and check_network at line 90; no check_git function exists."
+                                         },
+                                         {
+                                             "action":  "Inspect Tauri invoke registration and frontend API surface",
+                                             "expected":  "No check_git registration in lib.rs and no api.checkGit in api.ts",
+                                             "observed":  "src-tauri/src/lib.rs lines 18-20 register only commands::check_node, commands::check_npm, and commands::check_network; src/lib/api.ts lines 56-58 expose only checkNode/checkNpm/checkNetwork."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "terminalSnapshots":  [
+                                                                      "core-fixes/core-git-check/pnpm-build.log",
+                                                                      "core-fixes/core-git-check/cargo-check.log"
+                                                                  ],
+                                            "codeInspection":  [
+                                                                   "src-tauri/src/commands/env_check.rs:42,74,90",
+                                                                   "src-tauri/src/lib.rs:18-20",
+                                                                   "src-tauri/src/commands/mod.rs:1-9",
+                                                                   "src/lib/api.ts:56-58"
+                                                               ],
+                                            "grepResults":  "No matches for check_git/checkGit/ec-git under src-tauri/ or src."
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-CORE-013",
+                           "title":  "Dashboard env check UI has no Git row",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect dashboard env-check modal rows",
+                                             "expected":  "Modal lists Node.js, npm, and network only",
+                                             "observed":  "src/pages/dashboard.ts lines 224, 233, and 242 define only node, npm, and network rows."
+                                         },
+                                         {
+                                             "action":  "Inspect env-check execution flow",
+                                             "expected":  "Pre-check step count reflects 3 checks total",
+                                             "observed":  "src/pages/dashboard.ts lines 418-422 set preChecks to node and npm, then totalSteps = preChecks.length + 1 for the network step, yielding 3 checks total."
+                                         },
+                                         {
+                                             "action":  "Search dashboard.ts for Git-specific env-check identifiers",
+                                             "expected":  "No Git status row identifiers remain",
+                                             "observed":  "No matches for ec-git, data-key=\"git\", checkGit, or check_git in src/pages/dashboard.ts."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "codeInspection":  [
+                                                                   "src/pages/dashboard.ts:224,233,242",
+                                                                   "src/pages/dashboard.ts:418-422"
+                                                               ],
+                                            "grepResults":  "No matches for ec-git/data-key=\"git\"/checkGit/check_git in dashboard.ts.",
+                                            "consoleErrors":  "not applicable for source-inspection repo-cli validation"
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-CORE-014",
+                           "title":  "TypeScript and Rust compilation succeed",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Run Set-Location \u0027D:\\TauriCode\\clawKeeper\u0027; pnpm build",
+                                             "expected":  "TypeScript compile and Vite build exit 0",
+                                             "observed":  "Command exited 0; tsc completed and Vite built production assets successfully."
+                                         },
+                                         {
+                                             "action":  "Run Set-Location \u0027D:\\TauriCode\\clawKeeper\\src-tauri\u0027; cargo check",
+                                             "expected":  "Rust compile check exits 0",
+                                             "observed":  "Command exited 0; cargo finished successfully with only the known pre-existing openclaw_dir dead_code warning."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "terminalSnapshots":  [
+                                                                      "core-fixes/core-git-check/pnpm-build.log",
+                                                                      "core-fixes/core-git-check/cargo-check.log"
+                                                                  ],
+                                            "commandOutcomes":  "Both validator commands exited with code 0."
+                                        },
+                           "issues":  null
+                       }
+                   ],
+    "frictions":  [
+                      {
+                          "description":  "PowerShell surfaced cargo stderr warnings as a RemoteException wrapper even though cargo check succeeded.",
+                          "resolved":  true,
+                          "resolution":  "Used the actual process exit code (0) plus the cargo output body, per mission guidance.",
+                          "affectedAssertions":  [
+                                                     "VAL-CORE-014"
+                                                 ]
+                      }
+                  ],
+    "blockers":  [
+
+                 ],
+    "summary":  "Tested 3 assertions for Git-check removal. All 3 passed: backend/frontend Git env-check references are absent, the dashboard env-check modal now reflects only 3 checks, and pnpm build plus cargo check both succeeded."
+}

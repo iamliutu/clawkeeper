@@ -1,0 +1,123 @@
+{
+  "groupId": "core-port",
+  "testedAt": "2026-03-16T18:30:07.2528304+08:00",
+  "isolation": {
+    "repoRoot": "D:\\TauriCode\\clawKeeper",
+    "missionDir": "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df",
+    "surface": "repo-cli-validation",
+    "allowedPort": 1420,
+    "sourceCodeModified": false
+  },
+  "toolsUsed": [
+    "repo-cli-validation",
+    "Read",
+    "Grep",
+    "Execute"
+  ],
+  "commandsRun": [
+    {
+      "command": "Set-Location \"D:\\TauriCode\\clawKeeper\\src-tauri\"; cargo test read_gateway_port_at_path -- --nocapture 2>&1 | Tee-Object -FilePath \"C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\core-fixes\\core-port\\cargo-test-read_gateway_port_at_path.log\"",
+      "outcome": "wrapper_exit_1",
+      "details": "PowerShell promoted cargo stderr warnings to an exit-1 wrapper failure even though the underlying three targeted tests passed; this behavior is documented in mission guidance.",
+      "evidence": "core-fixes/core-port/cargo-test-read_gateway_port_at_path.log"
+    },
+    {
+      "command": "Set-Location \"D:\\TauriCode\\clawKeeper\\src-tauri\"; cmd /c 'cargo test read_gateway_port_at_path -- --nocapture > \"C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\core-fixes\\core-port\\cargo-test-read_gateway_port_at_path-cmd.log\" 2>&1'; Get-Content \"C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df\\evidence\\core-fixes\\core-port\\cargo-test-read_gateway_port_at_path-cmd.log\"",
+      "outcome": "pass",
+      "details": "Cargo ran the three targeted port-reader tests successfully with process exit code 0.",
+      "evidence": "core-fixes/core-port/cargo-test-read_gateway_port_at_path-cmd.log"
+    }
+  ],
+  "filesInspected": [
+    {
+      "path": "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\gateway.rs",
+      "locations": [
+        "11",
+        "160-172",
+        "577-589",
+        "1613-1652"
+      ],
+      "purpose": "Verify default port constant usage, config port reader helpers, get_openclaw_status port assignment, and targeted tests."
+    }
+  ],
+  "assertions": [
+    {
+      "id": "VAL-CORE-001",
+      "title": "Port read from config instead of hardcoded",
+      "status": "pass",
+      "steps": [
+        {
+          "action": "Inspect get_openclaw_status() in gateway.rs",
+          "expected": "When a Gateway process is running, the function reads the port from openclaw.json; when not running, it returns None for port.",
+          "observed": "`get_openclaw_status()` assigns `let port = pid.map(|_| read_gateway_port_from_config());`, so a missing PID yields `None` and a running PID reads the port via the config helper."
+        },
+        {
+          "action": "Inspect read_gateway_port_at_path() and read_gateway_port_from_config()",
+          "expected": "Helpers read `/gateway/port` from config and fall back to default 18789 only when config is missing or the key is absent.",
+          "observed": "`read_gateway_port_at_path()` reads `json.pointer(\"/gateway/port\")` and falls back with `DEFAULT_GATEWAY_PORT`; `read_gateway_port_from_config()` falls back the same way if the config path is unavailable."
+        },
+        {
+          "action": "Run targeted cargo tests",
+          "expected": "Tests prove configured-port and fallback behavior.",
+          "observed": "`cargo test read_gateway_port_at_path -- --nocapture` passed three tests: configured port -> 24567, missing port -> default constant, missing config -> default constant."
+        }
+      ],
+      "evidence": {
+        "terminalSnapshots": [
+          "core-fixes/core-port/cargo-test-read_gateway_port_at_path-cmd.log"
+        ],
+        "sourceNotes": [
+          "core-fixes/core-port/source-inspection.txt"
+        ],
+        "network": "not applicable",
+        "consoleErrors": "not applicable"
+      },
+      "filesInspected": [
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\gateway.rs:160-172",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\gateway.rs:577-589",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\gateway.rs:1613-1652"
+      ],
+      "issues": null
+    },
+    {
+      "id": "VAL-CORE-002",
+      "title": "No hardcoded 18789 literal in get_openclaw_status",
+      "status": "pass",
+      "steps": [
+        {
+          "action": "Inspect the default port definition",
+          "expected": "18789 exists only as a shared default constant fallback.",
+          "observed": "`gateway.rs` defines `const DEFAULT_GATEWAY_PORT: u16 = 18789;` at line 11."
+        },
+        {
+          "action": "Inspect get_openclaw_status()",
+          "expected": "The function body should not directly assign or inline 18789.",
+          "observed": "The function body uses `read_gateway_port_from_config()` and contains no direct `18789` assignment or literal fallback."
+        },
+        {
+          "action": "Correlate with targeted tests and helper code",
+          "expected": "Fallback behavior is exercised through the constant-backed helper path, not through a literal in get_openclaw_status().",
+          "observed": "The targeted tests exercise `read_gateway_port_at_path()` fallback behavior through `DEFAULT_GATEWAY_PORT`, which matches the helper chain used by `get_openclaw_status()`."
+        }
+      ],
+      "evidence": {
+        "terminalSnapshots": [
+          "core-fixes/core-port/cargo-test-read_gateway_port_at_path-cmd.log"
+        ],
+        "sourceNotes": [
+          "core-fixes/core-port/source-inspection.txt"
+        ],
+        "network": "not applicable",
+        "consoleErrors": "not applicable"
+      },
+      "filesInspected": [
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\gateway.rs:11",
+        "D:\\TauriCode\\clawKeeper\\src-tauri\\src\\commands\\gateway.rs:577-589"
+      ],
+      "issues": null
+    }
+  ],
+  "frictions": [],
+  "blockers": [],
+  "summary": "Tested 2 assertions for core port handling: 2 passed. Source inspection shows `get_openclaw_status()` delegates to config-backed helpers and only uses 18789 via `DEFAULT_GATEWAY_PORT`; targeted cargo tests covering configured and fallback port behavior all passed."
+}

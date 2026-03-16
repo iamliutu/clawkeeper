@@ -6,6 +6,14 @@
 - No long-running services are required for this milestone.
 - Allowed port usage remains `1420` only; no extra services should be started.
 
+## Core Fixes User Testing Notes
+
+- Milestone: `core-fixes`
+- Surface used for validation: `repo-cli-validation`
+- This milestone still validates through the real repo-level user surface: running the project's actual build/check commands and inspecting the shipped source files that drive the desktop UI and Tauri backend.
+- No `.factory/services.yaml` is present and no long-running services are required for this milestone.
+- `package.json` currently exposes `build` but not `test`/`lint`, so user testing for this round should rely on `pnpm build`, `cargo check`, and targeted source inspection tied to the validation contract.
+
 ## Setup
 
 - Working tree should stay on `D:\TauriCode\clawKeeper`.

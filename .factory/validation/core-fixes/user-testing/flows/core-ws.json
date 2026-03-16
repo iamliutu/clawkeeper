@@ -1,0 +1,252 @@
+{
+    "groupId":  "core-ws",
+    "testedAt":  "2026-03-16T18:35:11.2084601+08:00",
+    "isolation":  {
+                      "repoRoot":  "D:\\TauriCode\\clawKeeper",
+                      "missionDir":  "C:\\Users\\17053\\.factory\\missions\\277fe2ac-a34f-4390-a5d5-fca0681f79df",
+                      "workingTreeOnly":  true,
+                      "allowedPort":  1420,
+                      "extraServicesStarted":  false,
+                      "sourceCodeModified":  false
+                  },
+    "surface":  "repo-cli-validation",
+    "toolsUsed":  [
+                      "Read",
+                      "Grep",
+                      "Execute"
+                  ],
+    "commandsRun":  [
+                        {
+                            "command":  "Set-Location D:\\TauriCode\\clawKeeper; pnpm build",
+                            "status":  "pass",
+                            "exitCode":  0,
+                            "evidenceFile":  "core-fixes/core-ws/pnpm-build.txt",
+                            "notes":  "TypeScript + Vite build completed successfully."
+                        }
+                    ],
+    "filesInspected":  [
+                           "D:\\TauriCode\\clawKeeper\\src\\lib\\gateway-ws.ts",
+                           "D:\\TauriCode\\clawKeeper\\package.json"
+                       ],
+    "assertions":  [
+                       {
+                           "id":  "VAL-CORE-003",
+                           "title":  "WebSocket requests reject after 30-second timeout",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect request timeout constants",
+                                             "expected":  "Default timeout is 30 seconds and user-facing Chinese timeout message is defined",
+                                             "observed":  "DEFAULT_REQUEST_TIMEOUT_MS is 30_000 and REQUEST_TIMEOUT_MESSAGE is \"Gateway 响应超时，请检查连接状态\"."
+                                         },
+                                         {
+                                             "action":  "Inspect request() timeout handling",
+                                             "expected":  "Pending request rejects when no response arrives before timeout",
+                                             "observed":  "request() installs a timer that rejects with REQUEST_TIMEOUT_MESSAGE when the pending entry still exists."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "artifacts":  [
+                                                              "core-fixes/core-ws/pnpm-build.txt",
+                                                              "core-fixes/core-ws/gateway-ws-inspection.txt"
+                                                          ],
+                                            "commands":  [
+                                                             "Set-Location D:\\TauriCode\\clawKeeper; pnpm build -\u003e exit 0"
+                                                         ],
+                                            "files":  [
+                                                          "src/lib/gateway-ws.ts"
+                                                      ],
+                                            "codeReferences":  [
+                                                                   "src/lib/gateway-ws.ts:4-15",
+                                                                   "src/lib/gateway-ws.ts:485-490"
+                                                               ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-CORE-004",
+                           "title":  "Timed-out requests cleaned from pending map",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect timeout callback cleanup",
+                                             "expected":  "Timed-out request is removed from pending map and timer handle is cleared",
+                                             "observed":  "Timeout callback deletes the id from this.pending, calls clearPendingTimeout(current), then rejects."
+                                         },
+                                         {
+                                             "action":  "Inspect late response handling",
+                                             "expected":  "Late responses for timed-out ids are ignored",
+                                             "observed":  "handleMessage() looks up this.pending.get(res.id) and returns immediately when the entry is absent."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "artifacts":  [
+                                                              "core-fixes/core-ws/gateway-ws-inspection.txt"
+                                                          ],
+                                            "commands":  [
+                                                             "Source inspection only (repo-cli-validation guidance)"
+                                                         ],
+                                            "files":  [
+                                                          "src/lib/gateway-ws.ts"
+                                                      ],
+                                            "codeReferences":  [
+                                                                   "src/lib/gateway-ws.ts:455-459",
+                                                                   "src/lib/gateway-ws.ts:485-490"
+                                                               ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-CORE-005",
+                           "title":  "Timeout timers cleared on normal response and connection close",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect normal response path",
+                                             "expected":  "Successful or failed responses clear timeout handles before resolving/rejecting",
+                                             "observed":  "Response handling deletes the pending entry and calls clearPendingTimeout(pending) before resolving or rejecting."
+                                         },
+                                         {
+                                             "action":  "Inspect stop/close cleanup",
+                                             "expected":  "flushPending() clears all timeout handles when the connection closes or client stops",
+                                             "observed":  "stop() and the WebSocket close handler both call flushPending(), which clears each timeout handle before rejecting and clearing the map."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "artifacts":  [
+                                                              "core-fixes/core-ws/gateway-ws-inspection.txt"
+                                                          ],
+                                            "commands":  [
+                                                             "Source inspection only (repo-cli-validation guidance)"
+                                                         ],
+                                            "files":  [
+                                                          "src/lib/gateway-ws.ts"
+                                                      ],
+                                            "codeReferences":  [
+                                                                   "src/lib/gateway-ws.ts:186-191",
+                                                                   "src/lib/gateway-ws.ts:202-214",
+                                                                   "src/lib/gateway-ws.ts:251-260",
+                                                                   "src/lib/gateway-ws.ts:455-459"
+                                                               ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-CORE-009",
+                           "title":  "Heartbeat mechanism implemented",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect heartbeat startup",
+                                             "expected":  "Heartbeat starts only after connection handshake succeeds and uses a 15-60 second interval",
+                                             "observed":  "sendConnect().then() calls startHeartbeat(hello), which clamps hello.policy.tickIntervalMs between 15_000 and 60_000 and defaults to 30_000."
+                                         },
+                                         {
+                                             "action":  "Inspect heartbeat request type",
+                                             "expected":  "Heartbeat uses a lightweight health RPC",
+                                             "observed":  "runHeartbeat() sends request(\"health\", {}, Math.min(this.heartbeatIntervalMs, DEFAULT_REQUEST_TIMEOUT_MS))."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "artifacts":  [
+                                                              "core-fixes/core-ws/pnpm-build.txt",
+                                                              "core-fixes/core-ws/gateway-ws-inspection.txt"
+                                                          ],
+                                            "commands":  [
+                                                             "Set-Location D:\\TauriCode\\clawKeeper; pnpm build -\u003e exit 0"
+                                                         ],
+                                            "files":  [
+                                                          "src/lib/gateway-ws.ts"
+                                                      ],
+                                            "codeReferences":  [
+                                                                   "src/lib/gateway-ws.ts:7-9",
+                                                                   "src/lib/gateway-ws.ts:265-274",
+                                                                   "src/lib/gateway-ws.ts:300-307",
+                                                                   "src/lib/gateway-ws.ts:410"
+                                                               ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-CORE-010",
+                           "title":  "Missed heartbeat triggers reconnection",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect heartbeat failure handling",
+                                             "expected":  "Heartbeat timeout or repeated failures close the socket",
+                                             "observed":  "runHeartbeat() increments heartbeatFailures and calls closeForHeartbeat() on timeout or after HEARTBEAT_FAILURE_LIMIT failures."
+                                         },
+                                         {
+                                             "action":  "Inspect disconnect lifecycle",
+                                             "expected":  "Disconnect stops heartbeat and reuses existing reconnect scheduler",
+                                             "observed":  "The WebSocket close handler calls stopHeartbeat(), flushPending(), and scheduleReconnect(); stop() also stops heartbeat."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "artifacts":  [
+                                                              "core-fixes/core-ws/gateway-ws-inspection.txt"
+                                                          ],
+                                            "commands":  [
+                                                             "Source inspection only (repo-cli-validation guidance)"
+                                                         ],
+                                            "files":  [
+                                                          "src/lib/gateway-ws.ts"
+                                                      ],
+                                            "codeReferences":  [
+                                                                   "src/lib/gateway-ws.ts:202-216",
+                                                                   "src/lib/gateway-ws.ts:280-315"
+                                                               ]
+                                        },
+                           "issues":  null
+                       },
+                       {
+                           "id":  "VAL-CORE-011",
+                           "title":  "Heartbeat resets on incoming messages",
+                           "status":  "pass",
+                           "steps":  [
+                                         {
+                                             "action":  "Inspect incoming message path",
+                                             "expected":  "Any incoming server message resets the heartbeat deadline",
+                                             "observed":  "handleMessage(raw) calls touchHeartbeat() before parsing frame content."
+                                         },
+                                         {
+                                             "action":  "Inspect touchHeartbeat() behavior",
+                                             "expected":  "Deadline moves forward and heartbeat failure counter resets while heartbeat is active",
+                                             "observed":  "touchHeartbeat() sets heartbeatDeadlineAt = Date.now() + heartbeatIntervalMs and resets heartbeatFailures to 0 whenever heartbeatTimer is active."
+                                         }
+                                     ],
+                           "evidence":  {
+                                            "artifacts":  [
+                                                              "core-fixes/core-ws/gateway-ws-inspection.txt"
+                                                          ],
+                                            "commands":  [
+                                                             "Source inspection only (repo-cli-validation guidance)"
+                                                         ],
+                                            "files":  [
+                                                          "src/lib/gateway-ws.ts"
+                                                      ],
+                                            "codeReferences":  [
+                                                                   "src/lib/gateway-ws.ts:287-291",
+                                                                   "src/lib/gateway-ws.ts:427"
+                                                               ]
+                                        },
+                           "issues":  null
+                       }
+                   ],
+    "frictions":  [
+                      {
+                          "description":  "The validation contract references vitest evidence for VAL-CORE-003 and VAL-CORE-004, but package.json currently exposes only the build script and no vitest configuration.",
+                          "resolved":  true,
+                          "resolution":  "Validated these assertions through targeted source inspection plus pnpm build, which is the repo-cli-validation guidance for this milestone.",
+                          "affectedAssertions":  [
+                                                     "VAL-CORE-003",
+                                                     "VAL-CORE-004"
+                                                 ]
+                      }
+                  ],
+    "blockers":  [
+
+                 ],
+    "summary":  "Tested 6 assigned core WebSocket assertions. All 6 passed through repo-cli validation using pnpm build plus targeted inspection of src/lib/gateway-ws.ts."
+}
