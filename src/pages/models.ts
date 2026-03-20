@@ -12,10 +12,18 @@ const API_TYPES = [
   { value: "google-gemini", label: "Google Gemini" },
 ];
 
-const PROVIDER_PRESETS: { key: string; label: string; baseUrl: string; api: string }[] = [
-  { key: "aliyuncs", label: "阿里云百炼", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", api: "openai-completions" },
-  { key: "siliconflow", label: "硅基流动", baseUrl: "https://api.siliconflow.cn/v1", api: "openai-completions" },
-  { key: "relay", label: "中转站", baseUrl: "", api: "openai-completions" },
+const PROVIDER_PRESETS: { key: string; label: string; baseUrl: string; api: string; site?: string; desc?: string }[] = [
+  { key: "siliconflow", label: "硅基流动", baseUrl: "https://api.siliconflow.cn/v1", api: "openai-completions", site: "https://cloud.siliconflow.cn/i/PFrw2an5", desc: "高性价比推理平台，支持 DeepSeek、Qwen 等开源模型" },
+  { key: "volcengine", label: "火山引擎", baseUrl: "https://ark.cn-beijing.volces.com/api/v3", api: "openai-completions", site: "https://volcengine.com/L/Ph1OP5I3_GY", desc: "字节跳动旗下云平台，支持豆包等模型" },
+  { key: "aliyun", label: "阿里云百炼", baseUrl: "https://dashscope.aliyuncs.com/compatible-mode/v1", api: "openai-completions", site: "https://www.aliyun.com/benefit/ai/aistar?userCode=keahn2zr&clubBiz=subTask..12435175..10263..", desc: "阿里云 AI 大模型平台，支持通义千问全系列" },
+  { key: "zhipu", label: "智谱 AI", baseUrl: "https://open.bigmodel.cn/api/paas/v4", api: "openai-completions", site: "https://www.bigmodel.cn/glm-coding?ic=3F6F9XYKTS", desc: "国产大模型领军企业，支持 GLM-4 全系列" },
+  { key: "minimax", label: "MiniMax", baseUrl: "https://api.minimax.chat/v1", api: "openai-completions", site: "https://platform.minimaxi.com/subscribe/coding-plan?code=7pUc5oLo4K&source=link", desc: "国产多模态大模型，支持 MiniMax-Text 系列" },
+  { key: "openai", label: "OpenAI 官方", baseUrl: "https://api.openai.com/v1", api: "openai-completions" },
+  { key: "anthropic", label: "Anthropic 官方", baseUrl: "https://api.anthropic.com", api: "anthropic-messages" },
+  { key: "deepseek", label: "DeepSeek", baseUrl: "https://api.deepseek.com/v1", api: "openai-completions" },
+  { key: "google", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta", api: "google-gemini" },
+  { key: "nvidia", label: "NVIDIA NIM", baseUrl: "https://integrate.api.nvidia.com/v1", api: "openai-completions", desc: "英伟达推理平台，支持 Llama、Mistral 等模型" },
+  { key: "ollama", label: "Ollama (本地)", baseUrl: "http://127.0.0.1:11434/v1", api: "openai-completions" },
   { key: "custom", label: "自定义", baseUrl: "", api: "openai-completions" },
 ];
 
@@ -210,26 +218,28 @@ function buildSection(): HTMLElement {
         <div class="modal-header"><div class="modal-title" id="provider-modal-title">添加服务商</div></div>
         <div class="modal-body">
           <div style="margin-bottom:14px;" id="preset-row">
-            <label style="font-size:13px;color:var(--text-dim);display:block;margin-bottom:6px;">快速选择</label>
-            <div style="display:flex;gap:8px;flex-wrap:wrap;" id="preset-btns">
+            <div style="display:flex;gap:6px;flex-wrap:wrap;" id="preset-btns">
               ${PROVIDER_PRESETS.map(p => `<button class="preset-chip" data-preset="${p.key}">${p.label}</button>`).join("")}
             </div>
-            <div style="font-size:12px;color:var(--text-dim);margin-top:6px;">选择常用服务商自动填充，或手动填写下方信息</div>
+            <div id="preset-desc-box" style="display:none;margin-top:8px;padding:8px 12px;border:1px solid var(--card-border);border-radius:8px;background:var(--code-bg);font-size:12px;line-height:1.6;">
+              <span id="preset-desc-text"></span>
+              <a id="preset-site-link" href="#" target="_blank" rel="noopener" style="display:none;margin-left:4px;color:var(--blue);text-decoration:none;white-space:nowrap;"></a>
+            </div>
           </div>
-          <div style="margin-bottom:12px;">
+          <div style="margin-bottom:10px;">
             <label style="font-size:13px;color:var(--text-dim);display:block;margin-bottom:4px;">服务商名称</label>
-            <input id="prov-name" type="text" placeholder="自定义标识名"
-              style="width:100%;padding:8px 12px;border:1px solid var(--card-border);border-radius:6px;background:var(--code-bg);color:var(--text);font-size:14px;outline:none;">
+            <input id="prov-name" type="text" placeholder="自定义标识名，用于区分不同来源"
+              style="width:100%;padding:5px 10px;border:1px solid var(--card-border);border-radius:6px;background:var(--code-bg);color:var(--text);font-size:13px;outline:none;">
           </div>
-          <div style="margin-bottom:12px;">
+          <div style="margin-bottom:10px;">
             <label style="font-size:13px;color:var(--text-dim);display:block;margin-bottom:4px;">接口地址</label>
-            <input id="prov-url" type="text" placeholder="模型服务的 API 地址，通常以 /v1 结尾"
-              style="width:100%;padding:8px 12px;border:1px solid var(--card-border);border-radius:6px;background:var(--code-bg);color:var(--text);font-size:14px;outline:none;font-family:monospace;">
+            <input id="prov-url" type="text" placeholder="模型服务的 API 地址，通常以 /v1 结尾，Ollama 可直接填 http://127.0.0.1:11434"
+              style="width:100%;padding:5px 10px;border:1px solid var(--card-border);border-radius:6px;background:var(--code-bg);color:var(--text);font-size:13px;outline:none;font-family:monospace;">
           </div>
-          <div style="margin-bottom:12px;">
+          <div style="margin-bottom:10px;">
             <label style="font-size:13px;color:var(--text-dim);display:block;margin-bottom:4px;">密钥 (API Key)</label>
             <input id="prov-key" type="password" placeholder="sk-..."
-              style="width:100%;padding:8px 12px;border:1px solid var(--card-border);border-radius:6px;background:var(--code-bg);color:var(--text);font-size:14px;outline:none;font-family:monospace;">
+              style="width:100%;padding:5px 10px;border:1px solid var(--card-border);border-radius:6px;background:var(--code-bg);color:var(--text);font-size:13px;outline:none;font-family:monospace;">
             <div style="font-size:12px;color:var(--text-dim);margin-top:4px;">访问服务所需的密钥，留空表示无需认证</div>
           </div>
           <div style="margin-bottom:12px;">
@@ -337,25 +347,26 @@ function renderDefaultBar(page: HTMLElement, state: PageState) {
   const models = p.models || [];
 
   const primary = getCurrentPrimary(state.config);
-  const allModels = collectAllModels(state.config);
-  const fallbacks = allModels.filter(m => m.full !== primary).map(m => m.full);
-  const safePrimary = primary ? escapeHtml(primary.split("/").slice(1).join("/")) : "未配置";
+  const providerModels = models.map(m => ({ ...m, full: `${activeKey}/${m.id}` }));
+  const providerPrimary = providerModels.find(m => m.full === primary);
+  const providerFallbacks = providerModels.filter(m => m.full !== primary);
+  const safePrimary = providerPrimary ? escapeHtml(providerPrimary.id) : "已使用其他服务商提供的模型";
   const safeActiveKey = escapeHtml(activeKey);
 
   bar.innerHTML = `
     <div style="margin-bottom:16px;padding:14px 16px;background:var(--card-bg);border:1px solid var(--card-border);border-top:none;border-radius:0 0 8px 8px;margin-top:-1px;">
-      ${allModels.length ? `
+      ${providerModels.length ? `
       <!-- Primary + fallbacks -->
       <div style="display:flex;align-items:center;gap:8px;margin-bottom:4px;">
         <span style="font-size:13px;color:var(--text-dim);">主模型：</span>
-        <code style="font-size:13px;color:${primary ? "var(--green)" : "var(--red)"};">${safePrimary}</code>
+        <code style="font-size:13px;color:var(--green)">${safePrimary}</code>
       </div>
-      ${fallbacks.length ? `<div style="font-size:12px;color:var(--text-dim);line-height:1.6;">
-        <span>备选：</span>${fallbacks.map(f => `<code style="background:var(--code-bg);padding:1px 6px;border-radius:3px;font-size:11px;margin:2px 2px;">${escapeHtml(f.split("/").slice(1).join("/"))}</code>`).join(" ")}
+      ${providerFallbacks.length ? `<div style="font-size:12px;color:var(--text-dim);line-height:1.6;">
+        <span>已启用模型：</span>${providerFallbacks.map(f => `<code style="background:var(--code-bg);padding:1px 6px;border-radius:3px;font-size:11px;margin:2px 2px;">${escapeHtml(f.full.split("/").slice(1).join("/"))}</code>`).join(" ")}
       </div>` : ""}` : ""}
       <!-- Actions row -->
       <div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;">
-        <div style="font-size:11px;color:var(--text-dim);">${allModels.length ? "主模型不可用时，系统会自动切换到备选模型" : "暂无模型，请获取模型列表"}</div>
+        <div style="font-size:11px;color:var(--text-dim);">${providerModels.length ? "主模型不可用时，系统会自动切换到备选模型" : "暂无模型，请获取模型列表"}</div>
         <div style="display:flex;gap:6px;align-items:center;">
           <button class="btn btn-sm" data-action="edit-provider" data-key="${safeActiveKey}">编辑</button>
           <button class="btn btn-sm" data-action="fetch-models" data-key="${safeActiveKey}">获取模型列表</button>
@@ -526,6 +537,10 @@ function openProviderModal(page: HTMLElement, state: PageState, editKey: string 
   const urlInput = page.querySelector("#prov-url") as HTMLInputElement;
   const keyInput = page.querySelector("#prov-key") as HTMLInputElement;
   const presetRow = page.querySelector("#preset-row") as HTMLElement;
+
+  const descBox = page.querySelector("#preset-desc-box") as HTMLElement;
+  page.querySelectorAll("#preset-btns .preset-chip").forEach(b => b.classList.remove("active"));
+  if (descBox) descBox.style.display = "none";
 
   if (editKey && state.config) {
     const p = getProviders(state.config)[editKey];
@@ -731,10 +746,26 @@ function bindEvents(page: HTMLElement, state: PageState) {
     const preset = PROVIDER_PRESETS.find(p => p.key === btn.dataset.preset);
     if (!preset) return;
     page.querySelectorAll("#preset-btns .preset-chip").forEach(b => b.classList.remove("active"));
-    if (preset.key !== "relay" && preset.key !== "custom") btn.classList.add("active");
-    (page.querySelector("#prov-name") as HTMLInputElement).value = preset.key === "relay" || preset.key === "custom" ? "" : preset.key;
+    btn.classList.add("active");
+    (page.querySelector("#prov-name") as HTMLInputElement).value = preset.key;
     (page.querySelector("#prov-url") as HTMLInputElement).value = preset.baseUrl;
     setDropdownValue("prov-api", preset.api);
+    const descBox = page.querySelector("#preset-desc-box") as HTMLElement;
+    const descText = page.querySelector("#preset-desc-text") as HTMLElement;
+    const siteLink = page.querySelector("#preset-site-link") as HTMLAnchorElement;
+    if (preset.desc || preset.site) {
+      descBox.style.display = "block";
+      descText.textContent = preset.desc || "";
+      if (preset.site) {
+        siteLink.style.display = "inline";
+        siteLink.href = preset.site;
+        siteLink.textContent = `→ 访问 ${preset.label}官网`;
+      } else {
+        siteLink.style.display = "none";
+      }
+    } else {
+      descBox.style.display = "none";
+    }
   });
   page.querySelector("#prov-save")!.addEventListener("click", () => saveProvider(page, state));
 

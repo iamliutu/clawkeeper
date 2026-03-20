@@ -86,7 +86,7 @@
 
 .modal-header { padding: 20px 24px 0; }
 .modal-title { font-size: 18px; font-weight: 600; margin-bottom: 8px; text-align: center; }
-.modal-body { padding: 0 24px 16px; }
+.modal-body { padding: 0 24px 16px; overflow-y: auto; flex: 1; min-height: 0; }
 .modal-footer { padding: 0 24px 20px; display: flex; justify-content: flex-end; gap: 8px; }
 
 .modal-status { font-size: 13px; color: var(--yellow); margin-bottom: 12px; }

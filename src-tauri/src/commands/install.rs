@@ -1,5 +1,6 @@
+use portable_pty::{CommandBuilder as PtyCommandBuilder, NativePtySystem, PtySize, PtySystem};
 use serde::Serialize;
-use std::io::BufRead;
+use std::io::{BufRead, Read, Write};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
 use std::process::Command;
 use reqwest::Url;
@@ -510,6 +511,196 @@ pub async fn uninstall_package(
     }
 
     Ok(outcome.success)
+}
+
+// === Channel CLI (embedded terminal for auto-install) ===
+
+use std::sync::atomic::{AtomicU32, Ordering};
+
+static CHANNEL_CLI_STDIN: Mutex<Option<Box<dyn Write + Send>>> = Mutex::new(None);
+static CHANNEL_CLI_PID: AtomicU32 = AtomicU32::new(0);
+
+#[tauri::command]
+pub async fn run_channel_cli(app: AppHandle, command: String) -> Result<bool, String> {
+    // Cancel any existing process
+    let _ = cancel_channel_cli();
+
+    let pty_system = NativePtySystem::default();
+    let pair = pty_system
+        .openpty(PtySize {
+            rows: 40,
+            cols: 120,
+            pixel_width: 0,
+            pixel_height: 0,
+        })
+        .map_err(|e| format!("终端初始化失败: {}", e))?;
+
+    #[cfg(windows)]
+    let mut pty_cmd = {
+        let mut c = PtyCommandBuilder::new("cmd");
+        c.arg("/C");
+        c.arg(command.clone());
+        c
+    };
+
+    #[cfg(not(windows))]
+    let mut pty_cmd = {
+        let mut c = PtyCommandBuilder::new("sh");
+        c.arg("-c");
+        c.arg(command.clone());
+        c
+    };
+
+    pty_cmd.env("PATH", super::enhanced_path());
+    let mut child = pair
+        .slave
+        .spawn_command(pty_cmd)
+        .map_err(|e| format!("启动失败: {}", e))?;
+
+    if let Some(pid) = child.process_id() {
+        CHANNEL_CLI_PID.store(pid, Ordering::SeqCst);
+    }
+
+    let writer = pair
+        .master
+        .take_writer()
+        .map_err(|e| format!("终端输入初始化失败: {}", e))?;
+    {
+        let mut guard = CHANNEL_CLI_STDIN
+            .lock()
+            .map_err(|_| "终端会话状态异常，请重试".to_string())?;
+        *guard = Some(writer);
+    }
+
+    let mut reader = pair
+        .master
+        .try_clone_reader()
+        .map_err(|e| format!("终端输出初始化失败: {}", e))?;
+    let app2 = app.clone();
+    let reader_handle = std::thread::spawn(move || {
+        let mut buf = [0u8; 4096];
+        loop {
+            match reader.read(&mut buf) {
+                Ok(0) => break,
+                Ok(n) => {
+                    let text = String::from_utf8_lossy(&buf[..n]).to_string();
+                    let _ = app2.emit("channel-cli-output", text);
+                }
+                Err(_) => break,
+            }
+        }
+    });
+
+    let status = child.wait().map_err(|e| format!("进程异常: {}", e))?;
+    let _ = reader_handle.join();
+
+    CHANNEL_CLI_PID.store(0, Ordering::SeqCst);
+    if let Ok(mut guard) = CHANNEL_CLI_STDIN.lock() {
+        *guard = None;
+    }
+
+    let success = status.exit_code() == 0;
+    let _ = app.emit("channel-cli-done", success);
+    Ok(success)
+}
+
+#[tauri::command]
+pub fn send_channel_cli_input(input: String) -> Result<(), String> {
+    use std::io::Write;
+    let mut guard = CHANNEL_CLI_STDIN
+        .lock()
+        .map_err(|_| "终端会话状态异常，请重试".to_string())?;
+    if let Some(ref mut stdin) = *guard {
+        stdin.write_all(input.as_bytes()).map_err(|e| format!("写入失败: {}", e))?;
+        stdin.flush().map_err(|e| format!("flush 失败: {}", e))?;
+        Ok(())
+    } else {
+        Err("没有正在运行的 CLI 进程".to_string())
+    }
+}
+
+#[tauri::command]
+pub fn cancel_channel_cli() -> Result<(), String> {
+    let pid = CHANNEL_CLI_PID.swap(0, Ordering::SeqCst);
+    if pid != 0 {
+        #[cfg(windows)]
+        {
+            use std::os::windows::process::CommandExt;
+            let _ = Command::new("taskkill")
+                .args(["/F", "/T", "/PID", &pid.to_string()])
+                .creation_flags(NO_WINDOW)
+                .output();
+        }
+        #[cfg(not(windows))]
+        {
+            let _ = Command::new("kill")
+                .arg(pid.to_string())
+                .output();
+        }
+    }
+    if let Ok(mut guard) = CHANNEL_CLI_STDIN.lock() {
+        *guard = None;
+    }
+    Ok(())
+}
+
+#[tauri::command]
+pub fn open_system_terminal(command: String) -> Result<(), String> {
+    let enhanced = super::enhanced_path();
+
+    #[cfg(windows)]
+    {
+        use std::os::windows::process::CommandExt;
+        Command::new("cmd")
+            .args(["/C", "start", "cmd", "/K", &command])
+            .env("PATH", &enhanced)
+            .creation_flags(NO_WINDOW)
+            .spawn()
+            .map_err(|e| format!("无法打开命令行窗口: {e}"))?;
+    }
+
+    #[cfg(target_os = "macos")]
+    {
+        let script = format!(
+            "tell application \"Terminal\"\n  activate\n  do script \"export PATH='{}:$PATH' && {}\"\nend tell",
+            enhanced.replace("'", "'\\''"),
+            command.replace("\"", "\\\"").replace("\\", "\\\\")
+        );
+        Command::new("osascript")
+            .arg("-e")
+            .arg(&script)
+            .spawn()
+            .map_err(|e| format!("无法打开终端: {e}"))?;
+    }
+
+    #[cfg(all(not(windows), not(target_os = "macos")))]
+    {
+        let wrapped = format!("export PATH='{}:$PATH' && {} ; exec bash", enhanced, command);
+        let terminals = [
+            ("x-terminal-emulator", vec!["-e", "bash", "-c"]),
+            ("gnome-terminal", vec!["--", "bash", "-c"]),
+            ("konsole", vec!["-e", "bash", "-c"]),
+            ("xfce4-terminal", vec!["-e", "bash", "-c"]),
+            ("xterm", vec!["-e", "bash", "-c"]),
+        ];
+        let mut launched = false;
+        for (term, args) in &terminals {
+            if Command::new(term)
+                .args(args)
+                .arg(&wrapped)
+                .spawn()
+                .is_ok()
+            {
+                launched = true;
+                break;
+            }
+        }
+        if !launched {
+            return Err("未找到可用的终端模拟器，请手动打开终端执行命令".to_string());
+        }
+    }
+
+    Ok(())
 }
 
 #[tauri::command]

@@ -432,13 +432,13 @@ fn hidden_cmd(program: &str, args: &[&str]) -> Option<std::process::Output> {
 }
 
 fn detect_openclaw_package() -> Option<(String, String)> {
-    // Try npm list first
-    if let Some(result) = detect_via_npm() {
+    // Try CLI first — fastest (~200ms for --version vs ~3s for npm list)
+    if let Some(result) = detect_via_cli() {
         OPENCLAW_IN_WSL.store(false, Ordering::Relaxed);
         return Some(result);
     }
-    // Fallback: check openclaw CLI directly
-    if let Some(result) = detect_via_cli() {
+    // Fallback: npm list -g (slower, but can detect edition reliably)
+    if let Some(result) = detect_via_npm() {
         OPENCLAW_IN_WSL.store(false, Ordering::Relaxed);
         return Some(result);
     }
@@ -475,13 +475,7 @@ fn detect_via_npm() -> Option<(String, String)> {
 }
 
 fn detect_via_cli() -> Option<(String, String)> {
-    let enhanced = super::enhanced_path();
-    // Try openclaw in enhanced PATH
-    let output = Command::new("openclaw")
-        .arg("--version")
-        .env("PATH", &enhanced)
-        .output()
-        .ok()?;
+    let output = hidden_cmd("openclaw", &["--version"])?;
     if !output.status.success() {
         return None;
     }
@@ -498,12 +492,23 @@ fn detect_via_cli() -> Option<(String, String)> {
 }
 
 fn detect_edition_from_binary() -> Option<String> {
-    // Check common npm global install locations for package name
-    let locations = [
-        "/usr/local/lib/node_modules",
-        "/opt/homebrew/lib/node_modules",
-    ];
     let zh_packages = ["@qingchencloud/openclaw-zh", "@anthropic-ai/openclaw-zh"];
+
+    let mut locations: Vec<String> = vec![
+        "/usr/local/lib/node_modules".into(),
+        "/opt/homebrew/lib/node_modules".into(),
+    ];
+
+    #[cfg(windows)]
+    {
+        if let Ok(appdata) = std::env::var("APPDATA") {
+            locations.push(format!(r"{}\npm\node_modules", appdata));
+        }
+        if let Ok(localappdata) = std::env::var("LOCALAPPDATA") {
+            locations.push(format!(r"{}\pnpm\global\node_modules", localappdata));
+        }
+    }
+
     for base in &locations {
         for pkg in &zh_packages {
             if std::path::Path::new(base).join(pkg).join("package.json").exists() {

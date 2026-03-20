@@ -2,12 +2,14 @@ mod env_check;
 mod install;
 mod gateway;
 mod models;
+mod skills;
 mod update;
 
 pub use env_check::*;
 pub use install::*;
 pub use gateway::*;
 pub use models::*;
+pub use skills::*;
 pub use update::*;
 
 use std::path::PathBuf;

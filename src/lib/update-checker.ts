@@ -96,7 +96,7 @@ function showUpdateModal(info: UpdateInfo, currentVersion: string) {
   });
 }
 
-export async function checkForUpdates() {
+export async function checkClawKeeperUpdate() {
   if (!shouldCheck()) return;
 
   const [currentVersion, latest] = await Promise.all([

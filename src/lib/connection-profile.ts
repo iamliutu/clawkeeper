@@ -39,3 +39,10 @@ export function clearProfile() {
 export function isRemoteMode(): boolean {
   return loadProfile().type === "remote";
 }
+
+export const CACHE_TTL_LOCAL = 60 * 1000;        // 本地模式 1 分钟
+export const CACHE_TTL_REMOTE = 60 * 60 * 1000;  // 远程模式 60 分钟
+
+export function getCacheTTL(): number {
+  return isRemoteMode() ? CACHE_TTL_REMOTE : CACHE_TTL_LOCAL;
+}

@@ -157,14 +157,34 @@
 
 /* Preset chips */
 .preset-chip {
-  padding: 6px 14px;
+  padding: 4px 12px;
   border: 1px solid var(--card-border);
-  border-radius: 16px;
+  border-radius: 14px;
   background: var(--code-bg);
   color: var(--text);
-  font-size: 13px;
+  font-size: 12px;
   cursor: pointer;
   transition: all 0.15s;
 }
 .preset-chip:hover { border-color: var(--blue); color: var(--blue); }
 .preset-chip.active { background: var(--blue); border-color: var(--blue); color: #fff; }
+
+/* Skills page */
+.skill-main-tab { transition: all 0.15s; }
+.skill-main-tab:hover { color: var(--text); }
+.skill-main-tab.active { color: var(--blue); border-bottom-color: var(--blue) !important; font-weight: 600; }
+
+.skill-sub-tab { transition: all 0.15s; color: var(--text-dim); }
+.skill-sub-tab:hover { background: rgba(255,255,255,0.04); }
+.skill-sub-tab.active { background: var(--blue); color: #fff; }
+.skill-tab-count { font-weight: 600; margin-left: 2px; }
+
+.skill-card {
+  padding: 12px 14px;
+  border: 1px solid var(--card-border);
+  border-radius: 10px;
+  background: var(--card-bg);
+  margin-bottom: 8px;
+  transition: border-color 0.15s;
+}
+.skill-card:hover { border-color: rgba(255,255,255,0.15); }

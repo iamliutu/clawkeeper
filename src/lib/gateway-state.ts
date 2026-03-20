@@ -86,14 +86,14 @@ export async function refreshState(): Promise<GatewayState> {
     }
   }
 
-  if (!_state.isRemote) {
+  if (!_state.isRemote && !_state.connected) {
     try {
       const s = await api.getOpenClawStatus();
       _state.status = s;
       const gw = await api.getGatewayInfo().catch(() => null);
       if (gw) Object.assign(_state.gwInfo, gw);
     } catch { /* keep current */ }
-  } else if (!_state.connected) {
+  } else if (_state.isRemote && !_state.connected) {
     _state.status.running = false;
   }
 
@@ -106,7 +106,15 @@ function applyConfigToGwInfo(config: Record<string, unknown>) {
   if (gwCfg) {
     if (typeof gwCfg.port === "number") _state.gwInfo.port = gwCfg.port;
     if (typeof gwCfg.bind === "string") _state.gwInfo.bind = gwCfg.bind;
-    if (typeof gwCfg.mode === "string") _state.gwInfo.mode = gwCfg.mode;
+    if (typeof gwCfg.mode === "string") {
+      const modeMap: Record<string, string> = { local: "本地模式", remote: "远程模式" };
+      _state.gwInfo.mode = modeMap[gwCfg.mode] || gwCfg.mode;
+    }
+    const gwAuth = gwCfg.auth as Record<string, unknown> | undefined;
+    if (gwAuth) {
+      if (typeof gwAuth.mode === "string") _state.gwInfo.auth_mode = gwAuth.mode;
+      if (typeof gwAuth.token === "string") _state.gwInfo.token = gwAuth.token;
+    }
   }
   const authCfg = config?.auth as Record<string, unknown> | undefined;
   if (authCfg?.token && typeof authCfg.token === "string") _state.gwInfo.token = authCfg.token;

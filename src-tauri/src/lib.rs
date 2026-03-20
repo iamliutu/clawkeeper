@@ -53,6 +53,19 @@ pub fn run() {
             commands::remove_channel_pairing,
             commands::approve_channel_pairing,
             commands::read_channel_allow_from,
+            commands::skills_list,
+            commands::skills_skillhub_check,
+            commands::skills_skillhub_setup,
+            commands::skills_skillhub_search,
+            commands::skills_skillhub_enrich,
+            commands::skills_skillhub_install,
+            commands::skills_clawhub_search,
+            commands::skills_clawhub_install,
+            commands::skills_uninstall,
+            commands::run_channel_cli,
+            commands::send_channel_cli_input,
+            commands::cancel_channel_cli,
+            commands::open_system_terminal,
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");

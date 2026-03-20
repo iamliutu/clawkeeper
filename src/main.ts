@@ -2,8 +2,10 @@ import { registerRoute, initRouter, navigate, getCurrentRoute } from "./router";
 import { initTheme, toggleTheme, getMode } from "./lib/theme";
 import type { ThemeMode } from "./lib/theme";
 import { getVersion } from "@tauri-apps/api/app";
-import { checkForUpdates } from "./lib/update-checker";
+import { checkClawKeeperUpdate } from "./lib/update-checker";
 import { initGatewayState } from "./lib/gateway-state";
+import logoFull from "./assets/logo.png";
+import logoMini from "./assets/icon-32.png";
 
 initTheme();
 initGatewayState();
@@ -12,8 +14,8 @@ const app = document.getElementById("app")!;
 app.innerHTML = `
 <div class="sidebar">
   <div class="sidebar-logo">
-    <img class="logo-img logo-full" src="/src/assets/logo.png" alt="ClawKeeper" />
-    <img class="logo-img logo-mini" src="/src/assets/icon-32.png" alt="ClawKeeper" />
+    <img class="logo-img logo-full" src="${logoFull}" alt="ClawKeeper" />
+    <img class="logo-img logo-mini" src="${logoMini}" alt="ClawKeeper" />
   </div>
   <nav class="sidebar-nav">
     <div class="nav-item" data-route="/dashboard" title="仪表盘">
@@ -24,6 +26,9 @@ app.innerHTML = `
     </div>
     <div class="nav-item" data-route="/chat-work" title="安排工作">
       <span class="icon"><svg viewBox="0 0 1069 1024" xmlns="http://www.w3.org/2000/svg" width="1em" height="auto" fill="currentColor"><path d="M712.347826 0 356.173913 0C160.278261 0 0 160.278261 0 356.173913l0 124.66087c0 195.895652 160.278261 356.173913 356.173913 356.173913l191.443478 0 124.66087 111.304348c71.234783 66.782609 129.113043 40.069565 124.66087-57.878261l-4.452174-62.330435c155.826087-35.617391 271.582609-178.086957 271.582609-347.269565L1064.069565 356.173913C1068.521739 160.278261 908.243478 0 712.347826 0zM734.608696 534.26087l-400.695652 0C320.556522 534.26087 311.652174 525.356522 311.652174 512 311.652174 498.643478 320.556522 489.73913 333.913043 489.73913l400.695652 0c13.356522 0 22.26087 8.904348 22.26087 22.26087C756.869565 525.356522 747.965217 534.26087 734.608696 534.26087zM734.608696 356.173913l-400.695652 0C320.556522 356.173913 311.652174 347.269565 311.652174 333.913043 311.652174 320.556522 320.556522 311.652174 333.913043 311.652174l400.695652 0C747.965217 311.652174 756.869565 320.556522 756.869565 333.913043 756.869565 347.269565 747.965217 356.173913 734.608696 356.173913z"/></svg></span><span class="nav-label">安排工作</span>
+    </div>
+    <div class="nav-item" data-route="/skills" title="技能商店">
+      <span class="icon"><svg viewBox="0 0 1024 1024" xmlns="http://www.w3.org/2000/svg" width="1em" height="auto" fill="currentColor"><path d="M912 192H328c-17.7 0-32 14.3-32 32v672c0 17.7 14.3 32 32 32h584c17.7 0 32-14.3 32-32V224c0-17.7-14.3-32-32-32zM696 432c0 4.4-3.6 8-8 8H488c-4.4 0-8-3.6-8-8v-48c0-4.4 3.6-8 8-8h200c4.4 0 8 3.6 8 8v48zm152 248c0 4.4-3.6 8-8 8H488c-4.4 0-8-3.6-8-8v-48c0-4.4 3.6-8 8-8h352c4.4 0 8 3.6 8 8v48zm0-160c0 4.4-3.6 8-8 8H488c-4.4 0-8-3.6-8-8v-48c0-4.4 3.6-8 8-8h352c4.4 0 8 3.6 8 8v48zm0-160c0 4.4-3.6 8-8 8H488c-4.4 0-8-3.6-8-8v-48c0-4.4 3.6-8 8-8h352c4.4 0 8 3.6 8 8v48zM232 176h-56c-17.7 0-32 14.3-32 32v672c0 17.7 14.3 32 32 32h56V176z"/></svg></span><span class="nav-label">技能商店</span>
     </div>
     <div class="nav-section">系统</div>
     <div class="nav-item" data-route="/settings" title="设置">
@@ -66,10 +71,11 @@ getVersion().then(v => {
 registerRoute("/dashboard", () => import("./pages/dashboard"));
 registerRoute("/agents", () => import("./pages/agents"));
 registerRoute("/chat-work", () => import("./pages/chat-work"));
+registerRoute("/skills", () => import("./pages/skills"));
 registerRoute("/settings", () => import("./pages/settings"));
 
 // Initialize router
 initRouter(document.getElementById("main-content")!);
 
 // Check for updates on startup
-checkForUpdates();
+checkClawKeeperUpdate();

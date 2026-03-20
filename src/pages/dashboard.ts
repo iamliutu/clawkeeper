@@ -4,6 +4,7 @@ import { navigate } from "../router";
 import { loadProfile, saveProfile, type ConnectionProfile } from "../lib/connection-profile";
 import { getState, subscribe, refreshState, setRemoteMode } from "../lib/gateway-state";
 import { el, escapeHtml } from "../lib/utils";
+import qrcodeImg from "../assets/qrcode.png";
 import {
   checkTransitionDone,
   enterTransition,
@@ -34,7 +35,7 @@ let latestVersion: string | null = null;
 let modelConfigured: boolean | null = null;
 let unlistenInstall: (() => void) | null = null;
 let statusTimer: ReturnType<typeof setInterval> | null = null;
-let upgradeTimer: ReturnType<typeof setInterval> | null = null;
+
 let unsubState: (() => void) | null = null;
 
 let _transition: TransitionPhase = null;
@@ -94,11 +95,11 @@ function getModeTag(): string {
   const isRemote = profile.type === "remote";
   const color = isRemote ? "var(--blue)" : "var(--green)";
   const bg = isRemote ? "rgba(100,160,255,0.18)" : "rgba(76,175,80,0.18)";
-  const canSwitch = !status.running;
+  const canSwitch = !status.running && !_transition;
   const cursor = canSwitch ? "pointer" : "default";
   const title = canSwitch
     ? (isRemote ? "切换回本地模式" : "切换到远程模式")
-    : (isRemote ? "断开连接后可切换" : "停止后可切换");
+    : _transition ? "操作进行中，请稍候" : (isRemote ? "断开后才可切换" : "停止后才可切换");
   const icon = isRemote ? "🌐" : "🖥️";
   const label = isRemote ? "远程模式" : "本地模式";
   const borderColor = isRemote ? "rgba(100,160,255,0.35)" : "rgba(76,175,80,0.35)";
@@ -208,11 +209,11 @@ function buildPage(): HTMLElement {
       <div class="card-header" style="border-bottom:1px solid var(--card-border);padding-bottom:10px;margin-bottom:10px;">
         <span class="card-title">龙虾饲养员 项目说明</span>
       </div>
-      <div style="font-size:14px;color:var(--text);line-height:1.6;margin-bottom:14px;">
-        安装容易，养好难。龙虾很聪明，但需要你的约束，需要你的授权，他才知道怎么干活。<br />项目的目的，是让大家低成本吃到原版的大龙虾。<br />刚起步，很多地方还非常简陋，bug也应该挺多，都在改进。<br />欢迎提意见、提想法、交流。
-      </div>
-      <div style="display:flex;gap:8px;flex-wrap:wrap;">
-        <a href="https://xcnfpl386d7e.feishu.cn/wiki/JiqEwxzZHiJgTmkQZybcPCVonzh" target="_blank" class="btn btn-sm btn-blue" style="text-decoration:none;">去看看</a>
+      <div style="display:flex;gap:18px;align-items:flex-start;">
+        <img src="${qrcodeImg}" alt="群二维码" style="width:130px;height:130px;border-radius:8px;flex-shrink:0;object-fit:contain;" />
+        <div style="font-size:14px;color:var(--text);line-height:1.6;">
+          安装容易，养好难。<br />龙虾很聪明，但需要你的约束，需要你的授权，他才知道怎么干活。<br />项目的目的，是让大家低成本吃到原版的大龙虾。<br />刚起步，很多地方还非常简陋，bug也应该挺多，都在改进。<br />欢迎提意见、提想法、交流。扫码加群。
+        </div>
       </div>
     </div>
 
@@ -341,7 +342,15 @@ function bindEvents(page: HTMLElement) {
 
   // Mode toggle badge
   page.querySelector("#mode-toggle-btn")?.addEventListener("click", () => {
-    if (status.running) return;
+    if (status.running || _transition) {
+      const btn = page.querySelector("#mode-toggle-btn") as HTMLElement | null;
+      if (!btn) return;
+      const msg = _transition ? "操作进行中，请稍候" : (loadProfile().type === "remote" ? "断开后才可切换" : "停止后才可切换");
+      const orig = btn.innerHTML;
+      btn.innerHTML = `<span style="color:var(--yellow);">${msg}</span>`;
+      setTimeout(() => { btn.innerHTML = orig; }, 1500);
+      return;
+    }
     const profile = loadProfile();
     if (profile.type === "remote") {
       handleDisconnect(page);
@@ -956,7 +965,7 @@ function updateStatusUI(page: HTMLElement) {
   const modeBtn = page.querySelector("#mode-toggle-btn") as HTMLElement | null;
   if (modeBtn) {
     const isRemote = loadProfile().type === "remote";
-    const canSwitch = !status.running;
+    const canSwitch = !status.running && !_transition;
     const icon = isRemote ? "🌐" : "🖥️";
     const label = isRemote ? "远程模式" : "本地模式";
     modeBtn.innerHTML = `<span>${icon}</span><span>${label}</span>`;
@@ -967,7 +976,7 @@ function updateStatusUI(page: HTMLElement) {
     modeBtn.style.cursor = canSwitch ? "pointer" : "default";
     modeBtn.title = canSwitch
       ? (isRemote ? "切换回本地模式" : "切换到远程模式")
-      : (isRemote ? "断开连接后可切换" : "停止后可切换");
+      : _transition ? "操作进行中，请稍候" : (isRemote ? "断开后才可切换" : "停止后才可切换");
   }
 
   const dot = page.querySelector("#status-dot") as HTMLElement;
@@ -1083,7 +1092,7 @@ async function refreshStatus(page: HTMLElement) {
 const VERSION_CACHE_KEY = "clawkeeper-latest-version";
 const VERSION_CACHE_TTL = 5 * 60 * 60 * 1000; // 5 hours
 
-async function checkForUpgrade() {
+async function checkOpenClawUpgrade() {
   if (!status.installed) return;
   try {
     const cached = localStorage.getItem(VERSION_CACHE_KEY);
@@ -1109,7 +1118,7 @@ async function checkForUpgrade() {
 // ===== MODULE EXPORTS =====
 export async function render(): Promise<HTMLElement> {
   gatewayToken = "";
-  modelConfigured = false;
+  modelConfigured = null;
   _transition = null;
   _transitionStart = 0;
   _refreshing = false;
@@ -1123,10 +1132,6 @@ export async function render(): Promise<HTMLElement> {
   if (statusTimer) {
     clearInterval(statusTimer);
     statusTimer = null;
-  }
-  if (upgradeTimer) {
-    clearInterval(upgradeTimer);
-    upgradeTimer = null;
   }
   latestVersion = null;
   try {
@@ -1142,7 +1147,7 @@ export async function render(): Promise<HTMLElement> {
   updateStatusUI(page);
 
   refreshStatus(page).then(() => {
-    checkForUpgrade().then(() => {
+    checkOpenClawUpgrade().then(() => {
       if (_transition) return;
       updateStatusUI(page);
     });
@@ -1158,12 +1163,6 @@ export async function render(): Promise<HTMLElement> {
   });
 
   setStatusPolling(page, NORMAL_POLL_INTERVAL);
-  upgradeTimer = setInterval(() => {
-    checkForUpgrade().then(() => {
-      if (_transition) return;
-      updateStatusUI(page);
-    });
-  }, 30 * 60 * 1000);
 
   return page;
 }
@@ -1172,10 +1171,6 @@ export function cleanup() {
   if (statusTimer) {
     clearInterval(statusTimer);
     statusTimer = null;
-  }
-  if (upgradeTimer) {
-    clearInterval(upgradeTimer);
-    upgradeTimer = null;
   }
   unlistenInstall?.();
   unlistenInstall = null;

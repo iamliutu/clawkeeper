@@ -48,8 +48,24 @@ export interface AgentInfo {
   identityName?: string;
   identityEmoji?: string;
   model?: string;
+  fallbacks?: string[];
   workspace?: string;
   isDefault?: boolean;
+}
+
+type Value = unknown;
+
+export interface StoreSearchResult {
+  slug: string;
+  displayName?: string;
+  description: string;
+  version?: string;
+  score?: number;
+  homepage?: string;
+  downloads?: number;
+  stars?: number;
+  owner?: string;
+  source: "skillhub" | "clawhub";
 }
 
 export const api = {
@@ -117,6 +133,33 @@ export const api = {
     invoke<string>("approve_channel_pairing", { channel, code }),
   readChannelAllowFrom: (channel: string) =>
     invoke<{ id: string; accountId: string }[]>("read_channel_allow_from", { channel }),
+
+  // --- Channel CLI (embedded terminal) ---
+  runChannelCli: (command: string) =>
+    invoke<boolean>("run_channel_cli", { command }),
+  sendChannelCliInput: (input: string) =>
+    invoke<void>("send_channel_cli_input", { input }),
+  cancelChannelCli: () =>
+    invoke<void>("cancel_channel_cli"),
+  onChannelCliOutput: (handler: (line: string) => void): Promise<UnlistenFn> =>
+    listen<string>("channel-cli-output", (e) => handler(e.payload)),
+  onChannelCliDone: (handler: (success: boolean) => void): Promise<UnlistenFn> =>
+    listen<boolean>("channel-cli-done", (e) => handler(e.payload)),
+
+  // --- Open system terminal ---
+  openSystemTerminal: (command: string) =>
+    invoke<void>("open_system_terminal", { command }),
+
+  // --- Skills Store (Tauri invoke) ---
+  skillsList: () => invoke<Value>("skills_list"),
+  skillsSkillHubCheck: () => invoke<{ installed: boolean; version?: string }>("skills_skillhub_check"),
+  skillsSkillHubSetup: () => invoke<{ success: boolean; output: string }>("skills_skillhub_setup"),
+  skillsSkillHubSearch: (query: string) => invoke<StoreSearchResult[]>("skills_skillhub_search", { query }),
+  skillsSkillHubEnrich: (names: string[]) => invoke<Record<string, { description: string; homepage: string; downloads: number; stars: number }>>("skills_skillhub_enrich", { names }),
+  skillsSkillHubInstall: (slug: string) => invoke<{ success: boolean; slug: string; output: string }>("skills_skillhub_install", { slug }),
+  skillsClawHubSearch: (query: string) => invoke<StoreSearchResult[]>("skills_clawhub_search", { query }),
+  skillsClawHubInstall: (slug: string) => invoke<{ success: boolean; slug: string; output: string }>("skills_clawhub_install", { slug }),
+  skillsUninstall: (name: string) => invoke<{ success: boolean; name: string }>("skills_uninstall", { name }),
 };
 
 // --- Gateway WebSocket RPC types ---
@@ -297,8 +340,8 @@ export const gwApi = {
   skillsStatus: (agentId?: string) => gwApi.request<SkillsStatusResult>("skills.status", { agentId }),
   skillsInstall: (name: string, installId?: string) =>
     gwApi.request<{ ok: boolean; message: string; stdout: string; stderr: string; code: number }>("skills.install", { name, installId: installId ?? crypto.randomUUID() }),
-  skillsUpdate: (skillKey: string, config: { enabled?: boolean; apiKey?: string; env?: Record<string, string> }) =>
-    gwApi.request("skills.update", { skillKey, config }),
+  skillsUpdate: (skillKey: string, params: { enabled?: boolean; apiKey?: string; env?: Record<string, string> }) =>
+    gwApi.request("skills.update", { skillKey, ...params }),
   toolsCatalog: (agentId?: string) => gwApi.request<ToolsCatalogResult>("tools.catalog", { agentId, includePlugins: true }),
 
   // --- Config ---

@@ -3,6 +3,16 @@ dist/
 target/
 .vite/
 *.log
-Docs/
+.DS_Store
+Thumbs.db
+Desktop.ini
+.vscode/
+.idea/
+coverage/
+src-tauri/target/
+src-tauri/gen/
+src-tauri/.cargo/
+src-tauri/target/release/bundle/
+Reference/
 AGENTS.md
 SPEC.md
